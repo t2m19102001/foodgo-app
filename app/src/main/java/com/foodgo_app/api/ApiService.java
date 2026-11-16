@@ -45,6 +45,10 @@ import com.foodgo_app.model.response.ValidateVoucherResponse;
 import com.foodgo_app.model.response.SaveVoucherRequest;
 import com.foodgo_app.model.response.VoucherDetailResponse;
 import com.foodgo_app.model.response.VoucherListResponse;
+import com.foodgo_app.model.response.LoyaltyAccountResponse;
+import com.foodgo_app.model.response.LoyaltyTransactionListResponse;
+import com.foodgo_app.model.response.PreviewRedeemPointsRequest;
+import com.foodgo_app.model.response.PreviewRedeemPointsResponse;
 
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
@@ -283,4 +287,14 @@ public interface ApiService {
 
     @DELETE("api/voucher/{id}")
     Call<SimpleResponse> deleteVoucher(@Path("id") String id);
+
+    // ===== Diem thuong (loyalty points) =====
+    @GET("api/loyalty/me")
+    Call<LoyaltyAccountResponse> getMyLoyaltyAccount();
+
+    @GET("api/loyalty/me/transactions")
+    Call<LoyaltyTransactionListResponse> getMyLoyaltyTransactions();
+
+    @POST("api/loyalty/preview-redeem")
+    Call<PreviewRedeemPointsResponse> previewRedeemPoints(@Body PreviewRedeemPointsRequest body);
 }

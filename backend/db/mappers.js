@@ -90,6 +90,11 @@ export const mapOrder = (row, items = []) => row && {
   // Snapshot voucher da ap dung (migration 013) - 0/null voi don khong dung ma
   discountAmount: row.discount_amount || 0,
   voucherCode: row.voucher_code || null,
+  // Snapshot diem thuong (migration 014) - 0 voi don khong tich/doi diem.
+  // pointsEarned chi > 0 sau khi don chuyen "delivered" (xem orderController).
+  pointsEarned: row.points_earned || 0,
+  pointsRedeemed: row.points_redeemed || 0,
+  pointsDiscountAmount: row.points_discount_amount || 0,
   address: {
     fullName: row.ship_full_name,
     phone: row.ship_phone,
@@ -171,6 +176,20 @@ export const mapVoucher = (row) => row && {
   usedCount: row.used_count != null ? Number(row.used_count) : undefined,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+};
+
+export const mapLoyaltyAccount = (row) => row && {
+  pointsBalance: row.points_balance || 0,
+};
+
+export const mapLoyaltyTransaction = (row) => row && {
+  _id: row.id,
+  orderId: row.order_id,
+  type: row.type,
+  points: row.points,
+  balanceAfter: row.balance_after,
+  note: row.note,
+  createdAt: row.created_at,
 };
 
 export const mapAddress = (row) => row && {

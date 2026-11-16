@@ -54,6 +54,14 @@ public class CheckoutActivity extends AppCompatActivity {
     private double currentTotalAmount;
     private double currentDiscountAmount;
 
+    private TextView textPointsBalance;
+    private TextInputEditText editPointsToRedeem;
+    private MaterialButton btnApplyPoints;
+    private TextView textPointsResult;
+    private View layoutPointsDiscount;
+    private TextView textPointsDiscount;
+    private double currentPointsDiscountAmount;
+
     private MaterialButton btnChangeAddress;
     private MaterialButton btnAddAddress;
     private View layoutAddressFilled;
@@ -106,6 +114,23 @@ public class CheckoutActivity extends AppCompatActivity {
         btnApplyVoucher.setOnClickListener(v -> {
             String code = editVoucherCode.getText() != null ? editVoucherCode.getText().toString().trim() : "";
             viewModel.applyVoucherCode(code);
+        });
+
+        textPointsBalance = findViewById(R.id.text_points_balance);
+        editPointsToRedeem = findViewById(R.id.edit_points_to_redeem);
+        btnApplyPoints = findViewById(R.id.btn_apply_points);
+        textPointsResult = findViewById(R.id.text_points_result);
+        layoutPointsDiscount = findViewById(R.id.layout_points_discount);
+        textPointsDiscount = findViewById(R.id.text_points_discount);
+        btnApplyPoints.setOnClickListener(v -> {
+            String raw = editPointsToRedeem.getText() != null ? editPointsToRedeem.getText().toString().trim() : "";
+            int points;
+            try {
+                points = raw.isEmpty() ? 0 : Integer.parseInt(raw);
+            } catch (NumberFormatException exception) {
+                points = Integer.MAX_VALUE; // qua lon - server/ViewModel se tu choi voi thong bao ro
+            }
+            viewModel.applyPointsToRedeem(points);
         });
 
         cardPaymentCod = findViewById(R.id.card_payment_cod);
@@ -216,6 +241,34 @@ public class CheckoutActivity extends AppCompatActivity {
             }
         });
 
+        viewModel.getLoyaltyPointsBalance().observe(this, balance ->
+                textPointsBalance.setText("Điểm thưởng (Bạn có " + (balance != null ? balance : 0) + " điểm)"));
+
+        viewModel.getPointsDiscountAmount().observe(this, discount -> {
+            currentPointsDiscountAmount = discount != null ? discount : 0;
+            boolean hasDiscount = currentPointsDiscountAmount > 0;
+            layoutPointsDiscount.setVisibility(hasDiscount ? View.VISIBLE : View.GONE);
+            textPointsDiscount.setText("-" + CurrencyUtils.formatVnd(currentPointsDiscountAmount));
+            updateTotalDisplay();
+        });
+
+        viewModel.getPointsToRedeem().observe(this, points -> {
+            if (points != null && points > 0) {
+                textPointsResult.setText("Áp dụng " + points + " điểm thành công");
+                textPointsResult.setTextColor(getColor(R.color.colorPrimary));
+                textPointsResult.setVisibility(View.VISIBLE);
+            }
+        });
+
+        viewModel.getPointsError().observe(this, message -> {
+            if (message != null && !message.isEmpty()) {
+                textPointsResult.setText(message);
+                textPointsResult.setTextColor(getColor(R.color.error));
+                textPointsResult.setVisibility(View.VISIBLE);
+                viewModel.clearPointsError();
+            }
+        });
+
         viewModel.getLoading().observe(this, loadingValue -> {
             isLoading = Boolean.TRUE.equals(loadingValue);
             progressBar.setVisibility(isLoading ? View.VISIBLE : View.GONE);
@@ -233,6 +286,8 @@ public class CheckoutActivity extends AppCompatActivity {
             cardPaymentZalopay.setAlpha(alpha);
             editVoucherCode.setEnabled(!hasPending);
             btnApplyVoucher.setEnabled(!hasPending);
+            editPointsToRedeem.setEnabled(!hasPending);
+            btnApplyPoints.setEnabled(!hasPending);
             updatePlaceOrderButtonState();
         });
 
@@ -291,7 +346,7 @@ public class CheckoutActivity extends AppCompatActivity {
     }
 
     private void updateTotalDisplay() {
-        double finalAmount = Math.max(0, currentTotalAmount - currentDiscountAmount);
+        double finalAmount = Math.max(0, currentTotalAmount - currentDiscountAmount - currentPointsDiscountAmount);
         textTotal.setText(CurrencyUtils.formatVnd(finalAmount));
     }
 

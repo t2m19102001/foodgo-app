@@ -20,6 +20,7 @@ import recommendationRouter from "./routers/recommendationRouter.js";
 import restaurantRouter from "./routers/restaurantRouter.js";
 import driverRouter from "./routers/driverRouter.js";
 import voucherRouter from "./routers/voucherRouter.js";
+import loyaltyRouter from "./routers/loyaltyRouter.js";
 import { expireStaleVnpayOrders } from "./controllers/orderController.js";
 import { findPaymentDiscrepancies } from "./util/reconciliation.js";
 
@@ -95,6 +96,7 @@ app.use("/api/recommendations", recommendationRouter);
 app.use("/api/restaurant", restaurantRouter);
 app.use("/api/driver", driverRouter);
 app.use("/api/voucher", voucherRouter);
+app.use("/api/loyalty", loyaltyRouter);
 
 app.get("/", (req, res) => {
   res.send("Delivery App API Working");

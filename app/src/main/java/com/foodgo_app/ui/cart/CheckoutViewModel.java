@@ -17,9 +17,12 @@ import com.foodgo_app.model.SavedAddress;
 import com.foodgo_app.model.response.AddressListResponse;
 import com.foodgo_app.model.response.OrderDetailResponse;
 import com.foodgo_app.model.response.PlaceOrderRequest;
+import com.foodgo_app.model.response.LoyaltyAccountResponse;
+import com.foodgo_app.model.response.PreviewRedeemPointsResponse;
 import com.foodgo_app.model.response.ValidateVoucherResponse;
 import com.foodgo_app.repository.AddressRepository;
 import com.foodgo_app.repository.CartRepository;
+import com.foodgo_app.repository.LoyaltyRepository;
 import com.foodgo_app.repository.OrderRepository;
 import com.foodgo_app.repository.VoucherRepository;
 import com.foodgo_app.util.SessionManager;
@@ -40,6 +43,7 @@ public class CheckoutViewModel extends AndroidViewModel {
     private final OrderRepository orderRepository;
     private final AddressRepository addressRepository;
     private final VoucherRepository voucherRepository;
+    private final LoyaltyRepository loyaltyRepository;
     private final SharedPreferences pendingPrefs;
     private final String pendingKey;
     private final Gson gson = new Gson();
@@ -70,37 +74,47 @@ public class CheckoutViewModel extends AndroidViewModel {
     private final MutableLiveData<Double> discountAmount = new MutableLiveData<>(0.0);
     // Loi RIENG cho o nhap ma (khac "error" chung cua dat hang) de hien ngay duoi o nhap
     private final MutableLiveData<String> voucherError = new MutableLiveData<>();
+    // So diem thuong hien co cua khach - tai khi mo man Checkout (xem loadLoyaltyBalance)
+    private final MutableLiveData<Integer> loyaltyPointsBalance = new MutableLiveData<>(0);
+    // So diem khach da nhap va ap dung thanh cong (preview) - 0 = khong doi diem
+    private final MutableLiveData<Integer> pointsToRedeem = new MutableLiveData<>(0);
+    private final MutableLiveData<Double> pointsDiscountAmount = new MutableLiveData<>(0.0);
+    private final MutableLiveData<String> pointsError = new MutableLiveData<>();
 
     public CheckoutViewModel(@NonNull Application application) {
         this(application, new CartRepository(application), new OrderRepository(application),
-                new AddressRepository(application), new VoucherRepository(application));
+                new AddressRepository(application), new VoucherRepository(application),
+                new LoyaltyRepository(application));
     }
 
     // Package-private: dung de inject repository gia trong unit test (xem
     // app/src/test/java/com/foodgo_app/ui/cart/CheckoutViewModelTest.java),
     // khong dung o production - ViewModelProvider chi goi constructor 1 tham so.
-    // Giu lai overload 4 tham so (khong co voucherRepository) de cac test hien co
-    // khong phai sua: tu tao mot VoucherRepository thuc, khong gia - cac test do
-    // khong dong tram gi den luong voucher nen khong anh huong.
+    // Giu lai overload 4 tham so (khong co voucherRepository/loyaltyRepository) de
+    // cac test hien co khong phai sua: tu tao repository thuc, khong gia - cac test
+    // do khong dong tram gi den luong voucher/diem thuong nen khong anh huong.
     CheckoutViewModel(@NonNull Application application, CartRepository cartRepository,
                        OrderRepository orderRepository, AddressRepository addressRepository) {
-        this(application, cartRepository, orderRepository, addressRepository, new VoucherRepository(application));
+        this(application, cartRepository, orderRepository, addressRepository,
+                new VoucherRepository(application), new LoyaltyRepository(application));
     }
 
     CheckoutViewModel(@NonNull Application application, CartRepository cartRepository,
                        OrderRepository orderRepository, AddressRepository addressRepository,
-                       VoucherRepository voucherRepository) {
+                       VoucherRepository voucherRepository, LoyaltyRepository loyaltyRepository) {
         super(application);
         this.cartRepository = cartRepository;
         this.orderRepository = orderRepository;
         this.addressRepository = addressRepository;
         this.voucherRepository = voucherRepository;
+        this.loyaltyRepository = loyaltyRepository;
         pendingPrefs = application.getSharedPreferences("delivery_app_checkout", Context.MODE_PRIVATE);
         pendingKey = pendingKeyFor(application);
         hasPendingOrder.setValue(pendingPrefs.contains(pendingKey));
         cartItems.setValue(cartRepository.getCartItems());
         totalAmount.setValue(cartRepository.getTotalAmount());
         loadAddresses();
+        loadLoyaltyBalance();
     }
 
     private static String pendingKeyFor(Context context) {
@@ -135,6 +149,77 @@ public class CheckoutViewModel extends AndroidViewModel {
     public LiveData<Double> getDiscountAmount() { return discountAmount; }
     public LiveData<String> getVoucherError() { return voucherError; }
     public void clearVoucherError() { voucherError.setValue(null); }
+    public LiveData<Integer> getLoyaltyPointsBalance() { return loyaltyPointsBalance; }
+    public LiveData<Integer> getPointsToRedeem() { return pointsToRedeem; }
+    public LiveData<Double> getPointsDiscountAmount() { return pointsDiscountAmount; }
+    public LiveData<String> getPointsError() { return pointsError; }
+    public void clearPointsError() { pointsError.setValue(null); }
+
+    private void loadLoyaltyBalance() {
+        loyaltyRepository.getMyLoyaltyAccount().enqueue(new Callback<LoyaltyAccountResponse>() {
+            @Override
+            public void onResponse(@NonNull Call<LoyaltyAccountResponse> call, @NonNull Response<LoyaltyAccountResponse> response) {
+                LoyaltyAccountResponse body = response.body();
+                if (response.isSuccessful() && body != null && body.isSuccess() && body.getAccount() != null) {
+                    loyaltyPointsBalance.setValue(body.getAccount().getPointsBalance());
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<LoyaltyAccountResponse> call, @NonNull Throwable t) {
+                // Khong chan UI - khach van dat hang duoc binh thuong, chi la khong
+                // doi diem duoc trong lan nay.
+            }
+        });
+    }
+
+    // Preview: KHONG dat hang, chi hoi server "doi X diem thi giam bao nhieu" de
+    // hien truoc khi bam Dat hang - giong applyVoucherCode. Kiem tra THAT (chong
+    // doi qua so du) nam trong transaction placeOrder o server.
+    public void applyPointsToRedeem(int points) {
+        if (points <= 0) {
+            pointsToRedeem.setValue(0);
+            pointsDiscountAmount.setValue(0.0);
+            pointsError.setValue(null);
+            return;
+        }
+        Integer balance = loyaltyPointsBalance.getValue();
+        if (balance != null && points > balance) {
+            pointsError.setValue("Bạn chỉ có " + balance + " điểm");
+            return;
+        }
+        Double total = totalAmount.getValue();
+        double orderAmountAfterVoucher = (total != null ? total : 0) - discountAmountOrZero();
+        loyaltyRepository.previewRedeemPoints(Math.max(orderAmountAfterVoucher, 0), points)
+                .enqueue(new Callback<PreviewRedeemPointsResponse>() {
+                    @Override
+                    public void onResponse(@NonNull Call<PreviewRedeemPointsResponse> call, @NonNull Response<PreviewRedeemPointsResponse> response) {
+                        PreviewRedeemPointsResponse body = response.body();
+                        if (response.isSuccessful() && body != null && body.isSuccess()) {
+                            pointsToRedeem.setValue(points);
+                            pointsDiscountAmount.setValue(body.getPointsDiscountAmount());
+                            pointsError.setValue(null);
+                        } else {
+                            pointsToRedeem.setValue(0);
+                            pointsDiscountAmount.setValue(0.0);
+                            pointsError.setValue(body != null ? body.getMessage()
+                                    : ApiErrorUtils.getMessage(response, "Không đổi được điểm thưởng"));
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<PreviewRedeemPointsResponse> call, @NonNull Throwable t) {
+                        pointsToRedeem.setValue(0);
+                        pointsDiscountAmount.setValue(0.0);
+                        pointsError.setValue("Không thể kết nối tới server: " + t.getMessage());
+                    }
+                });
+    }
+
+    private double discountAmountOrZero() {
+        Double value = discountAmount.getValue();
+        return value != null ? value : 0;
+    }
 
     // Preview: KHONG dat hang, chi hoi server "ma nay giam duoc bao nhieu" de
     // hien truoc khi bam Dat hang. Kiem tra THAT (chong dung hai lan) nam trong
@@ -146,6 +231,7 @@ public class CheckoutViewModel extends AndroidViewModel {
             appliedVoucherCode.setValue(null);
             discountAmount.setValue(0.0);
             voucherError.setValue(null);
+            refreshPointsPreviewIfNeeded();
             return;
         }
         Double total = totalAmount.getValue();
@@ -163,6 +249,7 @@ public class CheckoutViewModel extends AndroidViewModel {
                     voucherError.setValue(body != null ? body.getMessage()
                             : ApiErrorUtils.getMessage(response, "Không áp dụng được mã giảm giá"));
                 }
+                refreshPointsPreviewIfNeeded();
             }
 
             @Override
@@ -170,8 +257,16 @@ public class CheckoutViewModel extends AndroidViewModel {
                 appliedVoucherCode.setValue(null);
                 discountAmount.setValue(0.0);
                 voucherError.setValue("Không thể kết nối tới server: " + t.getMessage());
+                refreshPointsPreviewIfNeeded();
             }
         });
+    }
+
+    // Co so de tinh giam gia tu diem la so tien SAU voucher - doi lai voucher
+    // thi phai tinh lai preview diem (neu khach da doi diem truoc do).
+    private void refreshPointsPreviewIfNeeded() {
+        Integer points = pointsToRedeem.getValue();
+        if (points != null && points > 0) applyPointsToRedeem(points);
     }
 
     public void loadAddresses() {
@@ -253,7 +348,7 @@ public class CheckoutViewModel extends AndroidViewModel {
                 savedAddress.getAddress(), savedAddress.getNote(), savedAddress.getLat(), savedAddress.getLng());
         double amount = cartRepository.getTotalAmount();
         PlaceOrderRequest request = new PlaceOrderRequest(orderItems, amount, address,
-                UUID.randomUUID().toString(), paymentMethod, appliedVoucherCode.getValue());
+                UUID.randomUUID().toString(), paymentMethod, appliedVoucherCode.getValue(), pointsToRedeem.getValue());
         if (!pendingPrefs.edit().putString(pendingKey, gson.toJson(request)).commit()) {
             error.setValue("Không thể lưu yêu cầu đặt hàng trên thiết bị. Vui lòng thử lại.");
             return;
@@ -412,6 +507,9 @@ public class CheckoutViewModel extends AndroidViewModel {
         cartRepository.removeOrderedItems(request.getItems());
         loading.setValue(false);
         placedOrderId.setValue(orderId);
+        // Don that su da tao: neu co doi diem, so du tren server da bi tru -
+        // tai lai de hien dung so du moi, tranh khach thay so cu con hien.
+        loadLoyaltyBalance();
     }
 
     private PlaceOrderRequest readPending() {
@@ -439,6 +537,9 @@ public class CheckoutViewModel extends AndroidViewModel {
         appliedVoucherCode.setValue(null);
         discountAmount.setValue(0.0);
         voucherError.setValue(null);
+        pointsToRedeem.setValue(0);
+        pointsDiscountAmount.setValue(0.0);
+        pointsError.setValue(null);
     }
 
     // Goi khi xoa tai khoan: bo yeu cau dat hang dang cho cua tai khoan nay

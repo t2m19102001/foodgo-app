@@ -70,7 +70,8 @@ export const migrate = async () => {
 
 const TABLES = [
   "order_status_history", "payments", "payment_attempts", "zalopay_transactions",
-  "voucher_redemptions", "delivery_estimates", "driver_locations", "order_items", "orders",
+  "voucher_redemptions", "loyalty_transactions", "loyalty_accounts",
+  "delivery_estimates", "driver_locations", "order_items", "orders",
   "reviews", "notifications", "addresses", "foods", "categories", "users", "vouchers",
 ];
 
@@ -161,6 +162,15 @@ export const makeVoucher = async ({
       usageLimit, usageLimitPerUser, validFrom, validUntil, isActive]
   );
   return rows[0].id;
+};
+
+export const makeLoyaltyAccount = async (userId, pointsBalance = 0) => {
+  const { query } = await getDb();
+  await query(
+    `INSERT INTO loyalty_accounts (user_id, points_balance) VALUES ($1, $2)
+     ON CONFLICT (user_id) DO UPDATE SET points_balance = $2`,
+    [userId, pointsBalance]
+  );
 };
 
 export const countRows = async (table, where = "", params = []) => {

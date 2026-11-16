@@ -20,10 +20,15 @@ import {
   lockVoucherByCode, countVoucherRedemptions, countVoucherRedemptionsByUser,
   insertVoucherRedemption, applyOrderVoucher,
 } from "../db/vouchers.js";
+import {
+  lockOrCreateLoyaltyAccount, insertLoyaltyTransaction, setLoyaltyBalance,
+  applyOrderPointsRedeemed, setOrderPointsEarned, restoreLoyaltyPoints,
+} from "../db/loyalty.js";
 import { buildPaymentUrl, verifySignature } from "../util/vnpay.js";
 import { createOrder as createZalopayOrder, verifyCallbackMac as verifyZalopayMac, ZaloPayError } from "../util/zalopay.js";
 import { calcEta, addMinutes, detectEtaDelay } from "../util/eta.js";
 import { calcDiscountAmount, validateVoucherConditions } from "../util/voucher.js";
+import { calcPointsEarned, calcPointsDiscount, invalidPointsToRedeem } from "../util/loyalty.js";
 import { parseOrderPagination } from "../util/pagination.js";
 import { isUuid } from "../util/ids.js";
 import { HttpError, badRequest, sendHttpError } from "../util/httpError.js";
@@ -114,7 +119,7 @@ const attachEtaWarnings = async (rows, orders) => {
 
 export const placeOrder = async (req, res) => {
   try {
-    const { items, address, clientRequestId, paymentMethod, voucherCode } = req.body || {};
+    const { items, address, clientRequestId, paymentMethod, voucherCode, pointsToRedeem } = req.body || {};
 
     const requestIdProblem = invalidRequestId(clientRequestId);
     if (requestIdProblem) return badRequest(res, requestIdProblem);
@@ -123,6 +128,10 @@ export const placeOrder = async (req, res) => {
     // co the rong khi khach khong nhap ma.
     const voucherCodeRaw = typeof voucherCode === "string" ? voucherCode.trim() : "";
     if (voucherCodeRaw.length > 50) return badRequest(res, "Mã giảm giá không hợp lệ");
+
+    const pointsProblem = invalidPointsToRedeem(pointsToRedeem);
+    if (pointsProblem) return badRequest(res, pointsProblem);
+    const pointsToRedeemRaw = pointsToRedeem ? Number(pointsToRedeem) : 0;
 
     const normalizedPaymentMethod = VALID_PAYMENT_METHODS.includes(paymentMethod) ? paymentMethod : "cod";
 
@@ -261,6 +270,31 @@ export const placeOrder = async (req, res) => {
         await insertVoucherRedemption(client, {
           voucherId: voucherIdApplied, userId: req.userId, orderId, discountAmount,
         });
+      }
+
+      // Diem thuong: khoa dong loyalty_accounts theo user NGAY TRONG transaction
+      // dat hang - giong voucher, moi giao dich doi diem cua user nay deu phai
+      // doi o day nen doc-roi-ghi ben duoi la an toan truoc race condition (vi
+      // du khach mo hai tab dat hai don cung luc, cung doi het so diem dang co).
+      let pointsDiscountAmount = 0;
+      if (pointsToRedeemRaw > 0) {
+        const account = await lockOrCreateLoyaltyAccount(client, req.userId);
+        if (pointsToRedeemRaw > account.points_balance) {
+          throw new HttpError(400, "Bạn không có đủ điểm thưởng để đổi");
+        }
+
+        pointsDiscountAmount = calcPointsDiscount(pointsToRedeemRaw, finalAmount);
+        finalAmount -= pointsDiscountAmount;
+        const newBalance = account.points_balance - pointsToRedeemRaw;
+
+        await applyOrderPointsRedeemed(client, orderId, {
+          amount: finalAmount, pointsRedeemed: pointsToRedeemRaw, pointsDiscountAmount,
+        });
+        await insertLoyaltyTransaction(client, {
+          userId: req.userId, orderId, type: "redeem", points: -pointsToRedeemRaw, balanceAfter: newBalance,
+          note: "Đổi điểm lấy giảm giá",
+        });
+        await setLoyaltyBalance(client, req.userId, newBalance);
       }
 
       // Smart ETA: tinh baseline MOT LAN luc dat hang (xem util/eta.js).
@@ -753,6 +787,7 @@ export const abandonPendingPayment = async (req, res) => {
 
       await cancelOrderNow(client, order.id, "Khách hủy thanh toán");
       await restoreStock(client, order.id);
+      await restoreLoyaltyPoints(client, order.id);
       await recordStatusChange(client, order.id, order.status, "cancelled", "customer",
         req.userId, "Khach huy thanh toan");
       return { cancelled: true };
@@ -782,6 +817,7 @@ export const expireStaleVnpayOrders = async ({ graceMinutes = EXPIRY_GRACE_MINUT
     for (const order of stale) {
       await cancelOrderNow(client, order.id, "Hết hạn thanh toán");
       await restoreStock(client, order.id);
+      await restoreLoyaltyPoints(client, order.id);
       await recordStatusChange(client, order.id, order.status, "cancelled", "system", null,
         "Het han thanh toan");
     }
@@ -822,6 +858,7 @@ export const cancelOrder = async (req, res) => {
       }
 
       await restoreStock(client, order.id);
+      await restoreLoyaltyPoints(client, order.id);
       await recordStatusChange(client, order.id, order.status, "cancelled", "customer",
         req.userId, reason || "");
       await notifyOrderStatus(order.user_id, order.id, "cancelled", client);
@@ -919,7 +956,30 @@ export const updateOrderStatus = async (req, res) => {
         throw new HttpError(409, "Đơn hàng đã thay đổi, vui lòng tải lại");
       }
 
-      if (status === "cancelled") await restoreStock(client, order.id);
+      if (status === "cancelled") {
+        await restoreStock(client, order.id);
+        await restoreLoyaltyPoints(client, order.id);
+      }
+      // Tich diem khi don giao thanh cong - "delivered" la trang thai terminal
+      // (NEXT_STATUSES['delivered'] = []) nen khong co duong quay lai, khong
+      // can lo tich lai nhieu lan; unique index "1 earn / don" la chot cuoi.
+      if (status === "delivered") {
+        const pointsEarned = calcPointsEarned(order.amount);
+        if (pointsEarned > 0) {
+          const account = await lockOrCreateLoyaltyAccount(client, order.user_id);
+          const newBalance = account.points_balance + pointsEarned;
+          const { rowCount } = await client.query(
+            `INSERT INTO loyalty_transactions (user_id, order_id, type, points, balance_after, note)
+             VALUES ($1, $2, 'earn', $3, $4, 'Tích điểm từ đơn hàng')
+             ON CONFLICT (order_id) WHERE type = 'earn' DO NOTHING`,
+            [order.user_id, order.id, pointsEarned, newBalance]
+          );
+          if (rowCount > 0) {
+            await setLoyaltyBalance(client, order.user_id, newBalance);
+            await setOrderPointsEarned(client, order.id, pointsEarned);
+          }
+        }
+      }
       await recordStatusChange(client, order.id, order.status, status, "admin", req.userId);
       await recordEstimateActual(client, order.id, status);
       await notifyOrderStatus(order.user_id, order.id, status, client);

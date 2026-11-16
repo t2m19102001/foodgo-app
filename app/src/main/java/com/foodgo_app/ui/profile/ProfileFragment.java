@@ -28,6 +28,7 @@ import com.foodgo_app.ui.admin.AdminStatsActivity;
 import com.foodgo_app.ui.admin.AdminVoucherActivity;
 import com.foodgo_app.ui.auth.LoginActivity;
 import com.foodgo_app.ui.driver.DriverOrdersActivity;
+import com.foodgo_app.ui.loyalty.LoyaltyActivity;
 import com.foodgo_app.util.Constants;
 import com.foodgo_app.util.ImageUrlHelper;
 import com.foodgo_app.util.SessionManager;
@@ -68,6 +69,9 @@ public class ProfileFragment extends Fragment {
 
         view.findViewById(R.id.btn_my_addresses).setOnClickListener(v ->
                 startActivity(new Intent(getActivity(), AddressListActivity.class)));
+
+        view.findViewById(R.id.btn_loyalty_points).setOnClickListener(v ->
+                startActivity(new Intent(getActivity(), LoyaltyActivity.class)));
 
         view.findViewById(R.id.btn_change_password).setOnClickListener(v ->
                 startActivity(new Intent(getActivity(), ChangePasswordActivity.class)));

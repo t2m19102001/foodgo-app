@@ -137,6 +137,9 @@
             android:name=".ui.admin.AddEditVoucherActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ui.loyalty.LoyaltyActivity"
+            android:exported="false" />
     </application>
 
 </manifest>

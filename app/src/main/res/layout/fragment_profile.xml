@@ -138,6 +138,19 @@
                     android:background="@color/divider" />
 
                 <TextView
+                    android:id="@+id/btn_loyalty_points"
+                    style="@style/Text.App.MenuRow"
+                    android:drawableStart="@drawable/ic_payments"
+                    android:drawableEnd="@drawable/ic_chevron_right"
+                    android:text="Điểm thưởng của tôi" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="50dp"
+                    android:background="@color/divider" />
+
+                <TextView
                     android:id="@+id/btn_change_password"
                     style="@style/Text.App.MenuRow"
                     android:drawableStart="@drawable/ic_lock"
