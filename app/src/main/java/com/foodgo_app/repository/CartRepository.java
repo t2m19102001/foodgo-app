@@ -116,6 +116,15 @@ public class CartRepository {
         return total;
     }
 
+    public int getQuantity(String foodId) {
+        for (CartItem item : getCartItems()) {
+            if (item.getFood().getId().equals(foodId)) {
+                return item.getQuantity();
+            }
+        }
+        return 0;
+    }
+
     public int getTotalQuantity() {
         int total = 0;
         for (CartItem item : getCartItems()) {

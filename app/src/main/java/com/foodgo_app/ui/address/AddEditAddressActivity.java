@@ -14,13 +14,20 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.gson.Gson;
 import com.foodgo_app.R;
 import com.foodgo_app.model.SavedAddress;
 import com.foodgo_app.ui.map.MapPickerActivity;
+import com.foodgo_app.util.PlacesAutocompleteHelper;
+
+import java.util.regex.Pattern;
 
 public class AddEditAddressActivity extends AppCompatActivity {
+
+    // So dien thoai VN: bat dau bang 0, tong 9-10 chu so sau do (10-11 so)
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^0\\d{9,10}$");
 
     private AddressViewModel viewModel;
     private SavedAddress editingAddress;
@@ -38,6 +45,7 @@ public class AddEditAddressActivity extends AppCompatActivity {
     // khong co toa do kem theo
     private Double pickedLat;
     private Double pickedLng;
+    private PlacesAutocompleteHelper placesAutocompleteHelper;
 
     private final ActivityResultLauncher<Intent> mapPickerLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -95,6 +103,16 @@ public class AddEditAddressActivity extends AppCompatActivity {
             }
         }
 
+        // Go vai chu la xo goi y dia chi (Google Places) - neu API key chua bat
+        // Places thi isAvailable() = false va o nhap tay van hoat dong binh thuong
+        if (PlacesAutocompleteHelper.isAvailable(this)) {
+            placesAutocompleteHelper = new PlacesAutocompleteHelper(this, editAddress, (address, lat, lng) -> {
+                pickedLat = lat;
+                pickedLng = lng;
+                textMapPicked.setVisibility(View.VISIBLE);
+            });
+        }
+
         findViewById(R.id.btn_pick_on_map).setOnClickListener(v -> {
             Intent intent = new Intent(this, MapPickerActivity.class);
             if (pickedLat != null && pickedLng != null) {
@@ -111,16 +129,40 @@ public class AddEditAddressActivity extends AppCompatActivity {
             String phone = textOf(editPhone);
             String addressText = textOf(editAddress);
             String note = textOf(editNote);
-            if (editingAddress != null) {
-                viewModel.updateAddress(editingAddress.getId(), fullName, phone, addressText, note,
-                        pickedLat, pickedLng);
-            } else {
-                viewModel.addAddress(fullName, phone, addressText, note, checkboxDefault.isChecked(),
-                        pickedLat, pickedLng);
+
+            if (!PHONE_PATTERN.matcher(phone).matches()) {
+                textError.setText("Số điện thoại không hợp lệ, vui lòng nhập lại");
+                textError.setVisibility(View.VISIBLE);
+                editPhone.requestFocus();
+                return;
             }
+            textError.setVisibility(View.GONE);
+
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle("Xác nhận lưu địa chỉ")
+                    .setMessage("Bạn có muốn lưu địa chỉ này không?")
+                    .setNegativeButton("Hủy", null)
+                    .setPositiveButton("Lưu", (dialog, which) -> {
+                        if (editingAddress != null) {
+                            viewModel.updateAddress(editingAddress.getId(), fullName, phone, addressText, note,
+                                    pickedLat, pickedLng);
+                        } else {
+                            viewModel.addAddress(fullName, phone, addressText, note, checkboxDefault.isChecked(),
+                                    pickedLat, pickedLng);
+                        }
+                    })
+                    .show();
         });
 
         observeViewModel();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (placesAutocompleteHelper != null) {
+            placesAutocompleteHelper.dismiss();
+        }
     }
 
     private String textOf(TextInputEditText editText) {

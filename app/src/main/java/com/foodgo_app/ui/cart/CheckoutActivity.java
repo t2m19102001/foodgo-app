@@ -1,7 +1,6 @@
 package com.foodgo_app.ui.cart;
 
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
@@ -25,6 +24,7 @@ import com.foodgo_app.model.SavedAddress;
 import com.foodgo_app.ui.address.AddEditAddressActivity;
 import com.foodgo_app.ui.address.AddressListActivity;
 import com.foodgo_app.ui.order.OrderTrackingActivity;
+import com.foodgo_app.ui.payment.PaymentQrActivity;
 import com.foodgo_app.util.CurrencyUtils;
 
 public class CheckoutActivity extends AppCompatActivity {
@@ -53,6 +53,9 @@ public class CheckoutActivity extends AppCompatActivity {
     private TextView textDiscount;
     private double currentTotalAmount;
     private double currentDiscountAmount;
+    private double currentShippingFee;
+    private View layoutShippingFee;
+    private TextView textShippingFee;
 
     private TextView textPointsBalance;
     private TextInputEditText editPointsToRedeem;
@@ -105,6 +108,9 @@ public class CheckoutActivity extends AppCompatActivity {
         });
         btnAddAddress.setOnClickListener(v ->
                 startActivityForResult(new Intent(this, AddEditAddressActivity.class), REQUEST_ADD_ADDRESS));
+
+        layoutShippingFee = findViewById(R.id.layout_shipping_fee);
+        textShippingFee = findViewById(R.id.text_shipping_fee);
 
         editVoucherCode = findViewById(R.id.edit_voucher_code);
         btnApplyVoucher = findViewById(R.id.btn_apply_voucher);
@@ -191,7 +197,7 @@ public class CheckoutActivity extends AppCompatActivity {
     }
 
     private void openPayment(String payUrl) {
-        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(payUrl)));
+        startActivity(PaymentQrActivity.newIntent(this, payUrl, currentFinalAmount()));
     }
 
     private void selectPaymentMethod(String method) {
@@ -213,6 +219,19 @@ public class CheckoutActivity extends AppCompatActivity {
         viewModel.getTotalAmount().observe(this, total -> {
             currentTotalAmount = total != null ? total : 0;
             updateTotalDisplay();
+        });
+
+        viewModel.getShippingFee().observe(this, fee -> {
+            currentShippingFee = fee != null ? fee : 0;
+            layoutShippingFee.setVisibility(currentShippingFee > 0 ? View.VISIBLE : View.GONE);
+            textShippingFee.setText(CurrencyUtils.formatVnd(currentShippingFee));
+            updateTotalDisplay();
+        });
+        viewModel.getShipDistanceKm().observe(this, distanceKm -> {
+            if (distanceKm != null) {
+                textShippingFee.setText(CurrencyUtils.formatVnd(currentShippingFee)
+                        + String.format(" (~%.1fkm)", distanceKm));
+            }
         });
 
         viewModel.getDiscountAmount().observe(this, discount -> {
@@ -346,8 +365,12 @@ public class CheckoutActivity extends AppCompatActivity {
     }
 
     private void updateTotalDisplay() {
-        double finalAmount = Math.max(0, currentTotalAmount - currentDiscountAmount - currentPointsDiscountAmount);
-        textTotal.setText(CurrencyUtils.formatVnd(finalAmount));
+        textTotal.setText(CurrencyUtils.formatVnd(currentFinalAmount()));
+    }
+
+    private double currentFinalAmount() {
+        return Math.max(0, currentTotalAmount - currentDiscountAmount
+                - currentPointsDiscountAmount + currentShippingFee);
     }
 
     private void bindAddress(SavedAddress address) {

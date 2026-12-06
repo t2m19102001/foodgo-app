@@ -153,7 +153,7 @@ public class AddEditFoodActivity extends AppCompatActivity {
         for (Category category : categories) {
             if (category.getName() != null) names.add(category.getName());
         }
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, names);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, R.layout.item_dropdown_category, names);
         editCategory.setAdapter(adapter);
         editCategory.setOnClickListener(v -> editCategory.showDropDown());
     }

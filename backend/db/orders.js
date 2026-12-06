@@ -322,14 +322,16 @@ export const lockStaleVnpayOrders = async (client, graceMinutes, batchSize) => {
 // nguoi goi tu quyet dinh doi xu voi truong hop trung.
 export const insertOrder = async (client, {
   userId, clientRequestId, requestFingerprint, address, paymentMethod, paymentTtlMinutes,
+  shippingFee = 0, shipDistanceKm = null,
 }) => {
   const { rows } = await client.query(
     `INSERT INTO orders (user_id, client_request_id, request_fingerprint, amount,
                          ship_full_name, ship_phone, ship_address, ship_note,
-                         payment_method, status, payment_expires_at, ship_lat, ship_lng)
+                         payment_method, status, payment_expires_at, ship_lat, ship_lng,
+                         shipping_fee, ship_distance_km)
      VALUES ($1, $2, $3, 0, $4, $5, $6, $7, $8, 'pending',
              CASE WHEN $8 IN ('vnpay', 'zalopay') THEN now() + make_interval(mins => $9::int) END,
-             $10, $11)
+             $10, $11, $12, $13)
      ON CONFLICT (user_id, client_request_id) WHERE client_request_id IS NOT NULL
      DO NOTHING
      RETURNING id`,
@@ -339,6 +341,7 @@ export const insertOrder = async (client, {
       (address.note || "").trim(), paymentMethod, paymentTtlMinutes,
       address.lat != null ? Number(address.lat) : null,
       address.lng != null ? Number(address.lng) : null,
+      shippingFee, shipDistanceKm,
     ]
   );
   return rows[0]?.id;
@@ -632,10 +635,12 @@ export const listDriverUsers = () => query(
 
 // Thong bao khong duoc lam that bai nghiep vu chinh: don da dat/da tra tien van
 // phai thanh cong du ghi notification co loi.
-export const insertNotification = async (client, userId, title, message) => {
+// orderId: gan kem de client dieu huong sang man Theo doi don hang khi bam vao.
+export const insertNotification = async (client, userId, title, message, orderId = null) => {
   try {
-    await run(client, "INSERT INTO notifications (user_id, title, message) VALUES ($1, $2, $3)",
-      [userId, title, message]);
+    await run(client,
+      "INSERT INTO notifications (user_id, title, message, type, order_id) VALUES ($1, $2, $3, 'order', $4)",
+      [userId, title, message, orderId]);
   } catch (error) {
     logger.error("Notify error:", error);
   }

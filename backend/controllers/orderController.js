@@ -27,6 +27,7 @@ import {
 import { buildPaymentUrl, verifySignature } from "../util/vnpay.js";
 import { createOrder as createZalopayOrder, verifyCallbackMac as verifyZalopayMac, ZaloPayError } from "../util/zalopay.js";
 import { calcEta, addMinutes, detectEtaDelay } from "../util/eta.js";
+import { haversineDistanceKm, calcShippingFee } from "../util/shipping.js";
 import { calcDiscountAmount, validateVoucherConditions } from "../util/voucher.js";
 import { calcPointsEarned, calcPointsDiscount, invalidPointsToRedeem } from "../util/loyalty.js";
 import { parseOrderPagination } from "../util/pagination.js";
@@ -85,7 +86,7 @@ const shortCode = (orderId) => String(orderId).slice(-8);
 const notifyOrderStatus = (userId, orderId, status, client) => {
   const message = statusMessages[status];
   if (!message) return Promise.resolve();
-  return insertNotification(client, userId, "Cập nhật đơn hàng", `${message} (#${shortCode(orderId)})`);
+  return insertNotification(client, userId, "Cập nhật đơn hàng", `${message} (#${shortCode(orderId)})`, orderId);
 };
 
 // Smart ETA (rule-based, xem util/eta.js): chi don con 'pending' moi duoc
@@ -185,6 +186,18 @@ export const placeOrder = async (req, res) => {
     const requestFingerprint = fingerprintOf(quantityByFoodId, address);
     const foodIds = [...quantityByFoodId.keys()];
 
+    // Phi ship: tinh tu khoang cach nha hang - dia chi giao (xem util/shipping.js).
+    // Khong co toa do nha hang cau hinh hoac khach khong chon toa do giao
+    // hang -> dung muc phi co dinh (distanceKm = null), khong chan dat hang.
+    const restaurantLat = Number(process.env.RESTAURANT_LAT);
+    const restaurantLng = Number(process.env.RESTAURANT_LNG);
+    let distanceKm = null;
+    if (Number.isFinite(restaurantLat) && Number.isFinite(restaurantLng)
+        && address.lat != null && address.lng != null) {
+      distanceKm = haversineDistanceKm(restaurantLat, restaurantLng, Number(address.lat), Number(address.lng));
+    }
+    const { shippingFee, distanceKm: shipDistanceKm } = calcShippingFee(distanceKm);
+
     const result = await withTransaction(async (client) => {
       const orderId = await insertOrder(client, {
         userId: req.userId,
@@ -193,6 +206,8 @@ export const placeOrder = async (req, res) => {
         address,
         paymentMethod: normalizedPaymentMethod,
         paymentTtlMinutes: PAYMENT_TTL_MINUTES,
+        shippingFee,
+        shipDistanceKm,
       });
 
       // Ma yeu cau da duoc dung: khong tao don moi, tra lai don da co
@@ -265,6 +280,10 @@ export const placeOrder = async (req, res) => {
         voucherIdApplied = voucher.id;
       }
 
+      // Phi ship cong THEM sau khi giam gia (voucher chi ap dung tren tien
+      // mon, khong giam phi ship) - xem migration 016_shipping_fee.sql.
+      finalAmount += shippingFee;
+
       await applyOrderVoucher(client, orderId, { amount: finalAmount, discountAmount, voucherId: voucherIdApplied });
       if (voucherIdApplied) {
         await insertVoucherRedemption(client, {
@@ -321,7 +340,7 @@ export const placeOrder = async (req, res) => {
       if (normalizedPaymentMethod === "cod") {
         await insertNotification(client, req.userId, "Đặt hàng thành công",
           `Đơn hàng #${shortCode(orderId)} đã được tạo, tổng tiền ${finalAmount.toLocaleString("vi-VN")}đ. `
-          + "Chúng tôi sẽ xác nhận trong thời gian sớm nhất.");
+          + "Chúng tôi sẽ xác nhận trong thời gian sớm nhất.", orderId);
       }
 
       return {
@@ -449,7 +468,8 @@ const flagRefund = async (client, order, transactionNo) => {
   await insertNotification(client, order.user_id, "Thanh toán sẽ được hoàn lại",
     order.status === "cancelled"
       ? `Khoản thanh toán VNPay cho đơn #${shortCode(order.id)} đến sau khi phiên đặt hàng đã hết hạn hoặc bị hủy. Chúng tôi sẽ hoàn tiền cho bạn.`
-      : `Đơn hàng #${shortCode(order.id)} đã được thanh toán trước đó. Khoản thanh toán thừa sẽ được hoàn lại cho bạn.`);
+      : `Đơn hàng #${shortCode(order.id)} đã được thanh toán trước đó. Khoản thanh toán thừa sẽ được hoàn lại cho bạn.`,
+    order.id);
 };
 
 // Dung chung cho ca Return URL (browser redirect) va IPN (goi server-to-server
@@ -529,7 +549,8 @@ const processVnpayResult = async (vnpQuery, source) => {
       if (await markPaymentFailed(client, order.id)) {
         await insertNotification(client, order.user_id, "Thanh toán VNPay thất bại",
           `Thanh toán VNPay cho đơn hàng #${shortCode(order.id)} không thành công. `
-          + "Bạn có thể thanh toán lại hoặc hủy để chọn phương thức khác trong ứng dụng.");
+          + "Bạn có thể thanh toán lại hoặc hủy để chọn phương thức khác trong ứng dụng.",
+          order.id);
       }
       return { ok: true, code: "00", order, success: false };
     }
@@ -560,7 +581,8 @@ const processVnpayResult = async (vnpQuery, source) => {
     // Voi VNPay day la thong bao DAU TIEN ma khach nhan duoc ve don nay - luc
     // dat hang server khong bao gi ca (xem placeOrder).
     await insertNotification(client, order.user_id, "Đặt hàng & thanh toán thành công",
-      `Đơn hàng #${shortCode(order.id)} đã được tạo, tổng tiền ${Number(order.amount).toLocaleString("vi-VN")}đ, đã thanh toán qua VNPay.`);
+      `Đơn hàng #${shortCode(order.id)} đã được tạo, tổng tiền ${Number(order.amount).toLocaleString("vi-VN")}đ, đã thanh toán qua VNPay.`,
+      order.id);
 
     return { ok: true, code: "00", order, success: true };
   });
@@ -664,7 +686,8 @@ export const handleZalopayCallback = async (req, res) => {
         await recordEstimateActual(client, order.id, "confirmed");
       }
       await insertNotification(client, order.user_id, "Đặt hàng & thanh toán thành công",
-        `Đơn hàng #${shortCode(order.id)} đã được tạo, tổng tiền ${Number(order.amount).toLocaleString("vi-VN")}đ, đã thanh toán qua ZaloPay.`);
+        `Đơn hàng #${shortCode(order.id)} đã được tạo, tổng tiền ${Number(order.amount).toLocaleString("vi-VN")}đ, đã thanh toán qua ZaloPay.`,
+        order.id);
     });
 
     res.json({ return_code: 1, return_message: "success" });

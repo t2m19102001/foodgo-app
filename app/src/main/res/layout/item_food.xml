@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_margin="6dp"
@@ -82,6 +83,50 @@
                 android:padding="5dp"
                 android:src="@drawable/ic_add"
                 app:tint="@color/white" />
+
+            <!-- Hien khi da co trong gio (thay the btn_quick_add) de tang/giam ngay tai trang chu -->
+            <LinearLayout
+                android:id="@+id/layout_stepper"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_circle_primary"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/btn_decrease"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:contentDescription="Giảm số lượng"
+                    android:padding="5dp"
+                    android:src="@drawable/ic_minus"
+                    app:tint="@color/white" />
+
+                <TextView
+                    android:id="@+id/text_quantity"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:layout_marginEnd="2dp"
+                    android:gravity="center"
+                    android:minWidth="16dp"
+                    android:textColor="@color/white"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    tools:text="2" />
+
+                <ImageView
+                    android:id="@+id/btn_increase"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:contentDescription="Tăng số lượng"
+                    android:padding="5dp"
+                    android:src="@drawable/ic_add"
+                    app:tint="@color/white" />
+            </LinearLayout>
         </LinearLayout>
 
     </LinearLayout>

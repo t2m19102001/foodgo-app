@@ -42,6 +42,9 @@ public class HomeViewModel extends AndroidViewModel {
     // true khi foodList dang la ket qua AI Search (khac voi loc client-side
     // tuc thi khi go tu khoa thuong) - dieu khien banner "Ket qua tim bang AI"
     private final MutableLiveData<Boolean> aiSearchActive = new MutableLiveData<>(false);
+    // Danh sach goi y xo xuong duoi o tim kiem khi dang go (xem review: phai co
+    // goi y theo ten gan dung, neu khong co thi goi y mon gan nhat)
+    private final MutableLiveData<List<Food>> searchSuggestions = new MutableLiveData<>(new ArrayList<>());
 
     private List<Food> allFoods = new ArrayList<>();
     private String currentCategory = null;
@@ -63,6 +66,7 @@ public class HomeViewModel extends AndroidViewModel {
     public LiveData<List<RecommendedFood>> getForYou() { return forYou; }
     public LiveData<List<RecommendedFood>> getTopRated() { return topRated; }
     public LiveData<Boolean> getAiSearchActive() { return aiSearchActive; }
+    public LiveData<List<Food>> getSearchSuggestions() { return searchSuggestions; }
 
     // Xoa loi sau khi da hien Toast de khong hien lai khi xoay man hinh
     public void clearError() { error.setValue(null); }
@@ -115,10 +119,36 @@ public class HomeViewModel extends AndroidViewModel {
         applyFilter();
     }
 
+    private static final int MAX_SUGGESTIONS = 6;
+
     public void search(String keyword) {
         aiSearchActive.setValue(false);
         currentKeyword = keyword;
         applyFilter();
+        updateSuggestions(keyword);
+    }
+
+    // Goi y theo ten gan dung (contains, khong phan biet hoa/thuong). Neu
+    // khong co mon nao khop, fallback goi y vai mon gan nhat (dau danh sach)
+    // thay vi de trong, dung nhu yeu cau review.
+    private void updateSuggestions(String keyword) {
+        if (keyword == null || keyword.trim().isEmpty()) {
+            searchSuggestions.setValue(new ArrayList<>());
+            return;
+        }
+        String normalized = keyword.trim().toLowerCase(Locale.getDefault());
+        List<Food> matches = new ArrayList<>();
+        for (Food food : allFoods) {
+            if (food.getName() != null && food.getName().toLowerCase(Locale.getDefault()).contains(normalized)) {
+                matches.add(food);
+                if (matches.size() >= MAX_SUGGESTIONS) break;
+            }
+        }
+        if (matches.isEmpty() && !allFoods.isEmpty()) {
+            int limit = Math.min(MAX_SUGGESTIONS, allFoods.size());
+            matches.addAll(allFoods.subList(0, limit));
+        }
+        searchSuggestions.setValue(matches);
     }
 
     public void loadRecommendations() {

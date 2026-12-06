@@ -111,6 +111,12 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".ui.common.WebViewActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.payment.PaymentQrActivity"
+            android:exported="false" />
+        <activity
             android:name=".ui.admin.AdminOrderActivity"
             android:exported="false" />
         <activity

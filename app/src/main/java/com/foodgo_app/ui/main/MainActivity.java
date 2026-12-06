@@ -1,6 +1,7 @@
 package com.foodgo_app.ui.main;
 
 import android.content.Intent;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.MotionEvent;
 import android.view.View;
@@ -130,6 +131,12 @@ public class MainActivity extends AppCompatActivity {
         loadUnreadNotificationCount();
     }
 
+    // Goi tu ProfileFragment khi tai xong avatar, de icon "Ho so" tren bottom
+    // nav hien dung anh dai dien thay vi icon mac dinh (xem yeu cau review)
+    public void setProfileTabIcon(Drawable avatar) {
+        bottomNav.getMenu().findItem(R.id.nav_profile).setIcon(avatar);
+    }
+
     public void updateCartBadge() {
         int quantity = cartRepository.getTotalQuantity();
         if (quantity <= 0) {
@@ -173,12 +180,15 @@ public class MainActivity extends AppCompatActivity {
         badge.setVisible(true);
     }
 
-    // Cho phep keo FAB chat di noi khac, vi vi tri mac dinh (bottom|end) hay de len
-    // icon "Thong bao" tren bottom nav o man hinh nho. Tap binh thuong (khong keo) van mo chat.
+    // Cho phep keo FAB chat doc theo canh trai/phai man hinh, vi vi tri mac dinh
+    // (bottom|end) hay de len icon "Thong bao" tren bottom nav o man hinh nho.
+    // X luon duoc khoa vao canh gan nhat (trai hoac phai), chi Y duoc keo tu do.
+    // Tap binh thuong (khong keo) van mo chat.
     private void setupDraggableFab(@NonNull View fab) {
         float tolerance = 8 * getResources().getDisplayMetrics().density;
         fab.setOnTouchListener(new View.OnTouchListener() {
-            private float dX, dY, downRawX, downRawY;
+            private float dY, downRawX, downRawY;
+            private float lockedX;
 
             @Override
             public boolean onTouch(View view, MotionEvent event) {
@@ -187,21 +197,21 @@ public class MainActivity extends AppCompatActivity {
                     case MotionEvent.ACTION_DOWN:
                         downRawX = event.getRawX();
                         downRawY = event.getRawY();
-                        dX = view.getX() - downRawX;
                         dY = view.getY() - downRawY;
+                        float edgeMid = (parent.getWidth() - view.getWidth()) / 2f;
+                        lockedX = view.getX() <= edgeMid ? 0 : parent.getWidth() - view.getWidth();
                         return true;
                     case MotionEvent.ACTION_MOVE:
-                        float newX = Math.max(0, Math.min(event.getRawX() + dX,
-                                parent.getWidth() - view.getWidth()));
                         float newY = Math.max(0, Math.min(event.getRawY() + dY,
                                 parent.getHeight() - view.getHeight()));
-                        view.setX(newX);
+                        view.setX(lockedX);
                         view.setY(newY);
                         return true;
                     case MotionEvent.ACTION_UP:
                     case MotionEvent.ACTION_CANCEL:
                         boolean isClick = Math.abs(event.getRawX() - downRawX) < tolerance
                                 && Math.abs(event.getRawY() - downRawY) < tolerance;
+                        view.setX(lockedX);
                         if (isClick) {
                             view.performClick();
                         }

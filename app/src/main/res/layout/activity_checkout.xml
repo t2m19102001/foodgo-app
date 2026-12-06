@@ -485,6 +485,31 @@
         android:paddingEnd="20dp"
         android:paddingBottom="16dp">
 
+        <!-- Phi ship + khoang cach toi dia chi giao, tinh tu toa do dia chi
+             da chon (xem CheckoutViewModel#refreshShippingPreview) -->
+        <LinearLayout
+            android:id="@+id/layout_shipping_fee"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/text_shipping_label"
+                style="@style/Text.App.BodySecondary"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Phí ship" />
+
+            <TextView
+                android:id="@+id/text_shipping_fee"
+                style="@style/Text.App.BodySecondary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
         <LinearLayout
             android:id="@+id/layout_discount"
             android:layout_width="match_parent"

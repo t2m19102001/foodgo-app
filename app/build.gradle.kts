@@ -143,6 +143,8 @@ dependencies {
     implementation(libs.swiperefreshlayout)
     implementation(libs.play.services.maps)
     implementation(libs.play.services.location)
+    implementation(libs.places)
+    implementation(libs.zxing.core)
     implementation(libs.security.crypto)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.crashlytics)

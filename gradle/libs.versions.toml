@@ -20,6 +20,8 @@ firebaseCrashlyticsPlugin = "3.0.8"
 # Play services doi version thuong xuyen
 playServicesMaps = "20.0.0"
 playServicesLocation = "21.4.0"
+placesSdk = "4.1.0"
+zxingCore = "3.5.3"
 securityCrypto = "1.1.0"
 coreTesting = "2.2.0"
 
@@ -43,6 +45,8 @@ firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.r
 firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
 play-services-maps = { group = "com.google.android.gms", name = "play-services-maps", version.ref = "playServicesMaps" }
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
+places = { group = "com.google.android.libraries.places", name = "places", version.ref = "placesSdk" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxingCore" }
 security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "securityCrypto" }
 core-testing = { group = "androidx.arch.core", name = "core-testing", version.ref = "coreTesting" }
 

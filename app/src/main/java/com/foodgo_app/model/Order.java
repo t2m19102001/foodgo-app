@@ -27,6 +27,10 @@ public class Order {
     // truoc migration 010 hoac dia chi khong chon tren ban do
     private Double shipLat;
     private Double shipLng;
+    // Phi ship + khoang cach snapshot luc dat don (xem backend/util/shipping.js)
+    // 0/null voi don dat truoc migration 016 hoac khong co toa do giao hang
+    private double shippingFee;
+    private Double shipDistanceKm;
     // Chi co gia tri khi trang thai la 'shipped' va da gan tai xe (module
     // Location Sharing) - xem backend/db/mappers.js
     private DriverLocation driverLocation;
@@ -48,5 +52,7 @@ public class Order {
     public Double getShipLat() { return shipLat; }
     public Double getShipLng() { return shipLng; }
     public boolean hasShipCoordinates() { return shipLat != null && shipLng != null; }
+    public double getShippingFee() { return shippingFee; }
+    public Double getShipDistanceKm() { return shipDistanceKm; }
     public DriverLocation getDriverLocation() { return driverLocation; }
 }

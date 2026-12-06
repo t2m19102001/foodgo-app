@@ -9,7 +9,7 @@ export const getMyNotifications = async (req, res) => {
     // Mongo (khong limit) cho ra response phinh vo han voi user dung lau.
     const [list, unread] = await Promise.all([
       query(
-        `SELECT id, title, message, is_read, created_at
+        `SELECT id, title, message, is_read, created_at, type, order_id
          FROM notifications WHERE user_id = $1
          ORDER BY created_at DESC LIMIT 200`,
         [req.userId]

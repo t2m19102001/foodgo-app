@@ -213,20 +213,7 @@
     </style>
 
     <!-- Mot buoc trong man theo doi don: setSelected(true) => nen cam nhat, icon check, chu dam -->
-    <style name="Text.App.TrackingStep" parent="">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">10dp</item>
-        <item name="android:background">@drawable/bg_step</item>
-        <item name="android:drawableStart">@drawable/ic_step_state</item>
-        <item name="android:drawablePadding">14dp</item>
-        <item name="android:gravity">center_vertical</item>
-        <item name="android:padding">16dp</item>
-        <item name="android:textColor">@color/step_text</item>
-        <item name="android:textSize">15sp</item>
-    </style>
-
-    <!-- Dong menu trong trang Tai khoan -->
+<!-- Dong menu trong trang Tai khoan -->
     <style name="Text.App.MenuRow" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">56dp</item>

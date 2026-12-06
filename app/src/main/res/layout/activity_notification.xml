@@ -40,6 +40,33 @@
             android:text="Đánh dấu đã đọc hết" />
     </LinearLayout>
 
+    <!-- Phan loai thong bao don hang / thong bao tu quan tri vien -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/background"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="4dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_tab_order"
+            style="@style/Widget.App.Button.Text"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Đơn hàng" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_tab_admin"
+            style="@style/Widget.App.Button.Text"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Thông báo chung" />
+    </LinearLayout>
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

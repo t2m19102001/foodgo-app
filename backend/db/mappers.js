@@ -95,6 +95,10 @@ export const mapOrder = (row, items = []) => row && {
   pointsEarned: row.points_earned || 0,
   pointsRedeemed: row.points_redeemed || 0,
   pointsDiscountAmount: row.points_discount_amount || 0,
+  // Phi ship snapshot luc dat don (migration 016) - 0/null voi don dat truoc
+  // migration nay. distanceKm null khi khong co toa do giao hang.
+  shippingFee: row.shipping_fee || 0,
+  shipDistanceKm: row.ship_distance_km != null ? Number(row.ship_distance_km) : null,
   address: {
     fullName: row.ship_full_name,
     phone: row.ship_phone,
@@ -155,6 +159,8 @@ export const mapNotification = (row) => row && {
   message: row.message,
   isRead: row.is_read,
   createdAt: row.created_at,
+  type: row.type,
+  orderId: row.order_id,
 };
 
 // usedCount chi co gia tri khi query co subquery dem voucher_redemptions (xem

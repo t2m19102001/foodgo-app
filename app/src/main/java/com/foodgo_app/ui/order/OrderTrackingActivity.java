@@ -38,6 +38,14 @@ public class OrderTrackingActivity extends AppCompatActivity {
     private TextView stepConfirmed;
     private TextView stepShipped;
     private TextView stepDelivered;
+    private View dotPending;
+    private View dotConfirmed;
+    private View dotShipped;
+    private View dotDelivered;
+    private View line1;
+    private View line2;
+    private View line3;
+    private View cardTimeline;
     private View cardEta;
     private TextView textEtaTotal;
     private TextView textEtaConfirm;
@@ -69,6 +77,14 @@ public class OrderTrackingActivity extends AppCompatActivity {
         stepConfirmed = findViewById(R.id.step_confirmed);
         stepShipped = findViewById(R.id.step_shipped);
         stepDelivered = findViewById(R.id.step_delivered);
+        dotPending = findViewById(R.id.dot_pending);
+        dotConfirmed = findViewById(R.id.dot_confirmed);
+        dotShipped = findViewById(R.id.dot_shipped);
+        dotDelivered = findViewById(R.id.dot_delivered);
+        line1 = findViewById(R.id.line_1);
+        line2 = findViewById(R.id.line_2);
+        line3 = findViewById(R.id.line_3);
+        cardTimeline = findViewById(R.id.card_timeline);
         cardEta = findViewById(R.id.card_eta);
         textEtaTotal = findViewById(R.id.text_eta_total);
         textEtaConfirm = findViewById(R.id.text_eta_confirm);
@@ -137,10 +153,7 @@ public class OrderTrackingActivity extends AppCompatActivity {
 
         if ("cancelled".equals(status)) {
             textCancelledNotice.setVisibility(View.VISIBLE);
-            stepPending.setVisibility(View.GONE);
-            stepConfirmed.setVisibility(View.GONE);
-            stepShipped.setVisibility(View.GONE);
-            stepDelivered.setVisibility(View.GONE);
+            cardTimeline.setVisibility(View.GONE);
             cardEta.setVisibility(View.GONE);
             btnViewMap.setVisibility(View.GONE);
             handler.removeCallbacksAndMessages(null);
@@ -148,18 +161,19 @@ public class OrderTrackingActivity extends AppCompatActivity {
         }
 
         textCancelledNotice.setVisibility(View.GONE);
-        stepPending.setVisibility(View.VISIBLE);
-        stepConfirmed.setVisibility(View.VISIBLE);
-        stepShipped.setVisibility(View.VISIBLE);
-        stepDelivered.setVisibility(View.VISIBLE);
+        cardTimeline.setVisibility(View.VISIBLE);
         btnViewMap.setVisibility(order.hasShipCoordinates() ? View.VISIBLE : View.GONE);
         bindEta(order.getEta());
 
         int activeStep = stepIndex(status);
-        highlightStep(stepPending, 0, activeStep);
-        highlightStep(stepConfirmed, 1, activeStep);
-        highlightStep(stepShipped, 2, activeStep);
-        highlightStep(stepDelivered, 3, activeStep);
+        highlightStep(stepPending, dotPending, 0, activeStep);
+        highlightStep(stepConfirmed, dotConfirmed, 1, activeStep);
+        highlightStep(stepShipped, dotShipped, 2, activeStep);
+        highlightStep(stepDelivered, dotDelivered, 3, activeStep);
+        // Doan noi sang mau khi CA HAI dau da hoan thanh (buoc truoc no xong)
+        line1.setSelected(activeStep >= 1);
+        line2.setSelected(activeStep >= 2);
+        line3.setSelected(activeStep >= 3);
 
         if ("delivered".equals(status)) {
             handler.removeCallbacksAndMessages(null);
@@ -197,10 +211,11 @@ public class OrderTrackingActivity extends AppCompatActivity {
         }
     }
 
-    // Nen, icon va mau chu cua buoc doi theo trang thai selected (xem drawable/bg_step, ic_step_state, color/step_text)
-    private void highlightStep(TextView view, int index, int activeStep) {
+    // Mau cham va nhan doi theo trang thai selected (xem drawable/bg_tracking_dot, color/step_text)
+    private void highlightStep(TextView label, View dot, int index, int activeStep) {
         boolean done = index <= activeStep;
-        view.setSelected(done);
-        view.setTypeface(null, done ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        label.setSelected(done);
+        dot.setSelected(done);
+        label.setTypeface(null, done ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
     }
 }

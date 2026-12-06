@@ -1,7 +1,7 @@
 package com.foodgo_app.ui.profile;
 
 import android.content.Intent;
-import android.net.Uri;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -18,7 +18,10 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.request.target.CustomTarget;
+import com.bumptech.glide.request.transition.Transition;
 import com.foodgo_app.R;
+import com.foodgo_app.ui.main.MainActivity;
 import com.foodgo_app.model.User;
 import com.foodgo_app.ui.address.AddressListActivity;
 import com.foodgo_app.ui.admin.AdminCategoryActivity;
@@ -27,6 +30,7 @@ import com.foodgo_app.ui.admin.AdminOrderActivity;
 import com.foodgo_app.ui.admin.AdminStatsActivity;
 import com.foodgo_app.ui.admin.AdminVoucherActivity;
 import com.foodgo_app.ui.auth.LoginActivity;
+import com.foodgo_app.ui.common.WebViewActivity;
 import com.foodgo_app.ui.driver.DriverOrdersActivity;
 import com.foodgo_app.ui.loyalty.LoyaltyActivity;
 import com.foodgo_app.util.Constants;
@@ -77,7 +81,8 @@ public class ProfileFragment extends Fragment {
                 startActivity(new Intent(getActivity(), ChangePasswordActivity.class)));
 
         view.findViewById(R.id.btn_privacy_policy).setOnClickListener(v ->
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Constants.PRIVACY_POLICY_URL))));
+                startActivity(WebViewActivity.newIntent(getActivity(),
+                        "Chính sách và quyền riêng tư", Constants.PRIVACY_POLICY_URL)));
 
         view.findViewById(R.id.btn_delete_account).setOnClickListener(v ->
                 startActivity(new Intent(getActivity(), DeleteAccountActivity.class)));
@@ -152,6 +157,27 @@ public class ProfileFragment extends Fragment {
                 .error(R.drawable.placeholder_avatar)
                 .circleCrop()
                 .into(imageAvatar);
+
+        if (getActivity() instanceof MainActivity) {
+            int iconSize = (int) (24 * getResources().getDisplayMetrics().density);
+            Glide.with(getContext())
+                    .load(ImageUrlHelper.getImageUrl(user.getImage()))
+                    .placeholder(R.drawable.placeholder_avatar)
+                    .error(R.drawable.placeholder_avatar)
+                    .circleCrop()
+                    .override(iconSize, iconSize)
+                    .into(new CustomTarget<Drawable>() {
+                        @Override
+                        public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
+                            if (getActivity() instanceof MainActivity) {
+                                ((MainActivity) getActivity()).setProfileTabIcon(resource);
+                            }
+                        }
+
+                        @Override
+                        public void onLoadCleared(@Nullable Drawable placeholder) {}
+                    });
+        }
     }
 
     private void bindInfoRow(TextView view, String value, String emptyText) {

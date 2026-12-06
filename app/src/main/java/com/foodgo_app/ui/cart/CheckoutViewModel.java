@@ -20,12 +20,15 @@ import com.foodgo_app.model.response.PlaceOrderRequest;
 import com.foodgo_app.model.response.LoyaltyAccountResponse;
 import com.foodgo_app.model.response.PreviewRedeemPointsResponse;
 import com.foodgo_app.model.response.ValidateVoucherResponse;
+import com.foodgo_app.model.response.RestaurantLocationResponse;
 import com.foodgo_app.repository.AddressRepository;
 import com.foodgo_app.repository.CartRepository;
 import com.foodgo_app.repository.LoyaltyRepository;
 import com.foodgo_app.repository.OrderRepository;
+import com.foodgo_app.repository.RestaurantRepository;
 import com.foodgo_app.repository.VoucherRepository;
 import com.foodgo_app.util.SessionManager;
+import com.foodgo_app.util.ShippingFeeCalculator;
 import com.google.gson.Gson;
 import com.google.gson.JsonSyntaxException;
 
@@ -44,6 +47,7 @@ public class CheckoutViewModel extends AndroidViewModel {
     private final AddressRepository addressRepository;
     private final VoucherRepository voucherRepository;
     private final LoyaltyRepository loyaltyRepository;
+    private final RestaurantRepository restaurantRepository;
     private final SharedPreferences pendingPrefs;
     private final String pendingKey;
     private final Gson gson = new Gson();
@@ -80,11 +84,17 @@ public class CheckoutViewModel extends AndroidViewModel {
     private final MutableLiveData<Integer> pointsToRedeem = new MutableLiveData<>(0);
     private final MutableLiveData<Double> pointsDiscountAmount = new MutableLiveData<>(0.0);
     private final MutableLiveData<String> pointsError = new MutableLiveData<>();
+    // Preview phi ship + khoang cach, tinh lai moi khi doi dia chi giao (xem
+    // refreshShippingPreview) - gia tri CHINH THUC do server tinh luc dat hang
+    private final MutableLiveData<Double> shippingFee = new MutableLiveData<>(0.0);
+    private final MutableLiveData<Double> shipDistanceKm = new MutableLiveData<>(null);
+    private Double restaurantLat;
+    private Double restaurantLng;
 
     public CheckoutViewModel(@NonNull Application application) {
         this(application, new CartRepository(application), new OrderRepository(application),
                 new AddressRepository(application), new VoucherRepository(application),
-                new LoyaltyRepository(application));
+                new LoyaltyRepository(application), new RestaurantRepository(application));
     }
 
     // Package-private: dung de inject repository gia trong unit test (xem
@@ -96,18 +106,21 @@ public class CheckoutViewModel extends AndroidViewModel {
     CheckoutViewModel(@NonNull Application application, CartRepository cartRepository,
                        OrderRepository orderRepository, AddressRepository addressRepository) {
         this(application, cartRepository, orderRepository, addressRepository,
-                new VoucherRepository(application), new LoyaltyRepository(application));
+                new VoucherRepository(application), new LoyaltyRepository(application),
+                new RestaurantRepository(application));
     }
 
     CheckoutViewModel(@NonNull Application application, CartRepository cartRepository,
                        OrderRepository orderRepository, AddressRepository addressRepository,
-                       VoucherRepository voucherRepository, LoyaltyRepository loyaltyRepository) {
+                       VoucherRepository voucherRepository, LoyaltyRepository loyaltyRepository,
+                       RestaurantRepository restaurantRepository) {
         super(application);
         this.cartRepository = cartRepository;
         this.orderRepository = orderRepository;
         this.addressRepository = addressRepository;
         this.voucherRepository = voucherRepository;
         this.loyaltyRepository = loyaltyRepository;
+        this.restaurantRepository = restaurantRepository;
         pendingPrefs = application.getSharedPreferences("delivery_app_checkout", Context.MODE_PRIVATE);
         pendingKey = pendingKeyFor(application);
         hasPendingOrder.setValue(pendingPrefs.contains(pendingKey));
@@ -115,6 +128,7 @@ public class CheckoutViewModel extends AndroidViewModel {
         totalAmount.setValue(cartRepository.getTotalAmount());
         loadAddresses();
         loadLoyaltyBalance();
+        loadRestaurantLocation();
     }
 
     private static String pendingKeyFor(Context context) {
@@ -154,6 +168,45 @@ public class CheckoutViewModel extends AndroidViewModel {
     public LiveData<Double> getPointsDiscountAmount() { return pointsDiscountAmount; }
     public LiveData<String> getPointsError() { return pointsError; }
     public void clearPointsError() { pointsError.setValue(null); }
+    public LiveData<Double> getShippingFee() { return shippingFee; }
+    public LiveData<Double> getShipDistanceKm() { return shipDistanceKm; }
+
+    // Public (khong can dang nhap) - loi o day khong chan dat hang, chi la
+    // khong preview duoc phi ship truoc (server van tinh dung khi dat hang that)
+    private void loadRestaurantLocation() {
+        restaurantRepository.getLocation().enqueue(new Callback<RestaurantLocationResponse>() {
+            @Override
+            public void onResponse(@NonNull Call<RestaurantLocationResponse> call, @NonNull Response<RestaurantLocationResponse> response) {
+                RestaurantLocationResponse body = response.body();
+                if (response.isSuccessful() && body != null && body.isSuccess()) {
+                    restaurantLat = body.getLat();
+                    restaurantLng = body.getLng();
+                    refreshShippingPreview();
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<RestaurantLocationResponse> call, @NonNull Throwable t) {
+                // bo qua - xem ly do o onResponse
+            }
+        });
+    }
+
+    // Tinh lai preview phi ship/khoang cach moi khi dia chi giao thay doi.
+    // Khong co toa do (nha hang chua cau hinh HOAC dia chi khong co lat/lng)
+    // -> phi ship = 0, giong mac dinh phia server (xem ShippingFeeCalculator).
+    private void refreshShippingPreview() {
+        SavedAddress address = selectedAddress.getValue();
+        Double distanceKm = null;
+        if (restaurantLat != null && restaurantLng != null
+                && address != null && address.hasCoordinates()) {
+            distanceKm = ShippingFeeCalculator.haversineDistanceKm(
+                    restaurantLat, restaurantLng, address.getLat(), address.getLng());
+        }
+        ShippingFeeCalculator.Result result = ShippingFeeCalculator.calc(distanceKm);
+        shippingFee.setValue((double) result.shippingFee);
+        shipDistanceKm.setValue(result.distanceKm);
+    }
 
     private void loadLoyaltyBalance() {
         loyaltyRepository.getMyLoyaltyAccount().enqueue(new Callback<LoyaltyAccountResponse>() {
@@ -282,6 +335,7 @@ public class CheckoutViewModel extends AndroidViewModel {
                     SavedAddress next = find(list, currentlySelected != null ? currentlySelected.getId() : null);
                     if (next == null) next = findDefault(list);
                     selectedAddress.setValue(next);
+                    refreshShippingPreview();
                 } else {
                     error.setValue(ApiErrorUtils.getMessage(response, "Không thể tải địa chỉ giao hàng"));
                 }
@@ -296,7 +350,10 @@ public class CheckoutViewModel extends AndroidViewModel {
 
     public void selectAddress(String addressId) {
         SavedAddress found = find(addresses.getValue(), addressId);
-        if (found != null) selectedAddress.setValue(found);
+        if (found != null) {
+            selectedAddress.setValue(found);
+            refreshShippingPreview();
+        }
     }
 
     private static SavedAddress find(List<SavedAddress> list, String id) {

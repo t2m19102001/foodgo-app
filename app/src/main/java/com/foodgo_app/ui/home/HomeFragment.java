@@ -8,12 +8,14 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
+import android.widget.ArrayAdapter;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.widget.ListPopupWindow;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.GridLayoutManager;
@@ -27,11 +29,13 @@ import com.foodgo_app.adapter.CategoryAdapter;
 import com.foodgo_app.adapter.FoodAdapter;
 import com.foodgo_app.adapter.RecommendationAdapter;
 import com.foodgo_app.model.Category;
+import com.foodgo_app.model.Food;
 import com.foodgo_app.repository.CartRepository;
 import com.foodgo_app.ui.home.FoodDetailActivity;
 import com.foodgo_app.ui.main.MainActivity;
 import com.foodgo_app.util.SessionManager;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class HomeFragment extends Fragment {
@@ -51,6 +55,9 @@ public class HomeFragment extends Fragment {
     private View layoutTopRated;
     private View layoutAiSearchBanner;
     private TextInputEditText editSearch;
+    private ListPopupWindow searchSuggestionPopup;
+    private ArrayAdapter<String> searchSuggestionAdapter;
+    private List<Food> currentSuggestions = new ArrayList<>();
 
     @Nullable
     @Override
@@ -93,10 +100,8 @@ public class HomeFragment extends Fragment {
                     intent.putExtra("foodId", food.getId());
                     startActivity(intent);
                 },
-                food -> {
-                    cartRepository.addToCart(food);
-                    Toast.makeText(getContext(), "Đã thêm " + food.getName() + " vào giỏ hàng",
-                            Toast.LENGTH_SHORT).show();
+                cartRepository,
+                () -> {
                     if (getActivity() instanceof MainActivity) {
                         ((MainActivity) getActivity()).updateCartBadge();
                     }
@@ -129,6 +134,8 @@ public class HomeFragment extends Fragment {
         recyclerTopRated.setLayoutManager(new LinearLayoutManager(getContext(), LinearLayoutManager.HORIZONTAL, false));
         recyclerTopRated.setAdapter(topRatedAdapter);
 
+        setupSearchSuggestionPopup();
+
         editSearch.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -145,10 +152,18 @@ public class HomeFragment extends Fragment {
         // thuong van loc client-side tuc thi nhu truoc (TextWatcher o tren)
         editSearch.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                searchSuggestionPopup.dismiss();
                 viewModel.aiSearch(editSearch.getText() != null ? editSearch.getText().toString() : "");
                 return true;
             }
             return false;
+        });
+        editSearch.setOnFocusChangeListener((v, hasFocus) -> {
+            if (!hasFocus) {
+                searchSuggestionPopup.dismiss();
+            } else if (!currentSuggestions.isEmpty()) {
+                searchSuggestionPopup.show();
+            }
         });
 
         swipeRefresh.setOnRefreshListener(() -> {
@@ -157,6 +172,45 @@ public class HomeFragment extends Fragment {
         });
 
         observeViewModel();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        // Gio hang co the da doi o man khac (Gio hang, Chi tiet mon...): ve lai
+        // Trang chu phai thay dung so luong moi tren stepper cua tung card
+        if (foodAdapter != null) {
+            foodAdapter.notifyDataSetChanged();
+        }
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        if (searchSuggestionPopup != null) {
+            searchSuggestionPopup.dismiss();
+        }
+    }
+
+    // Dropdown goi y ten mon xo xuong duoi o tim kiem khi dang go (xem review)
+    private void setupSearchSuggestionPopup() {
+        searchSuggestionAdapter = new ArrayAdapter<>(requireContext(),
+                R.layout.item_search_suggestion, android.R.id.text1, new ArrayList<>());
+        searchSuggestionPopup = new ListPopupWindow(requireContext());
+        searchSuggestionPopup.setAdapter(searchSuggestionAdapter);
+        searchSuggestionPopup.setAnchorView(editSearch);
+        searchSuggestionPopup.setModal(false);
+        searchSuggestionPopup.setOnItemClickListener((parent, view, position, id) -> {
+            if (position < currentSuggestions.size()) {
+                Food food = currentSuggestions.get(position);
+                editSearch.setText(food.getName());
+                editSearch.setSelection(editSearch.getText().length());
+                searchSuggestionPopup.dismiss();
+                Intent intent = new Intent(getActivity(), FoodDetailActivity.class);
+                intent.putExtra("foodId", food.getId());
+                startActivity(intent);
+            }
+        });
     }
 
     private void observeViewModel() {
@@ -197,5 +251,19 @@ public class HomeFragment extends Fragment {
         });
         viewModel.getAiSearchActive().observe(getViewLifecycleOwner(), active ->
                 layoutAiSearchBanner.setVisibility(Boolean.TRUE.equals(active) ? View.VISIBLE : View.GONE));
+
+        viewModel.getSearchSuggestions().observe(getViewLifecycleOwner(), suggestions -> {
+            currentSuggestions = suggestions != null ? suggestions : new ArrayList<>();
+            searchSuggestionAdapter.clear();
+            for (Food food : currentSuggestions) {
+                searchSuggestionAdapter.add(food.getName());
+            }
+            searchSuggestionAdapter.notifyDataSetChanged();
+            if (currentSuggestions.isEmpty() || !editSearch.isFocused()) {
+                searchSuggestionPopup.dismiss();
+            } else {
+                searchSuggestionPopup.show();
+            }
+        });
     }
 }
