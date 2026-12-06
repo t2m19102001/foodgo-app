@@ -11,6 +11,7 @@ import com.foodgo_app.model.response.AiSearchResponse;
 import com.foodgo_app.model.response.FoodDetailResponse;
 import com.foodgo_app.model.response.FoodListResponse;
 import com.foodgo_app.model.response.HomeRecommendationsResponse;
+import com.foodgo_app.model.response.SimilarFoodsResponse;
 import com.foodgo_app.model.response.SimpleResponse;
 import com.foodgo_app.util.MultipartUtils;
 
@@ -43,6 +44,10 @@ public class FoodRepository {
 
     public Call<HomeRecommendationsResponse> getHomeRecommendations() {
         return apiService.getHomeRecommendations();
+    }
+
+    public Call<SimilarFoodsResponse> getSimilarFoods(String foodId) {
+        return apiService.getSimilarFoods(foodId);
     }
 
     // ===== Danh cho admin =====

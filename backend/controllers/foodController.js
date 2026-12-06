@@ -5,6 +5,7 @@ import { buildMeta, parseOptionalPagination, resolveLimits } from "../util/pagin
 import { isUuid } from "../util/ids.js";
 import { parseSearchIntent } from "../util/searchIntent.js";
 import { searchFoods } from "../db/foodSearch.js";
+import { getSimilarFoods } from "../db/contentProfile.js";
 import { callOpenAi, extractText } from "../util/openai.js";
 import logger from "../util/logger.js";
 
@@ -150,6 +151,46 @@ export const getFoodById = async (req, res) => {
   } catch (error) {
     logger.error("Get food by id error:", error);
     res.status(500).json({ success: false, message: "Lỗi khi lấy thông tin món ăn" });
+  }
+};
+
+// Content-based filtering (module AI Recommendation, phan "Mon tuong tu") -
+// xem backend/db/contentProfile.js cho ly do ky thuat. Reason dung TU CHINH
+// cac feature da khop bang template, giong tinh than recommendationController.js:
+// KHONG goi LLM.
+export const getFoodSimilar = async (req, res) => {
+  try {
+    if (!isUuid(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Mã món ăn không hợp lệ" });
+    }
+
+    const similar = await getSimilarFoods(req.params.id, 6);
+    if (similar === null) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy món ăn" });
+    }
+    if (similar.length === 0) {
+      return res.json({ success: true, foods: [] });
+    }
+
+    const ids = similar.map((item) => item.id);
+    const { rows } = await query(`${FOOD_SELECT} WHERE f.id = ANY($1::uuid[])`, [ids]);
+    const foodById = new Map(rows.map((row) => [row.id, row]));
+
+    const foods = similar.map((item) => {
+      const row = foodById.get(item.id);
+      const reasons = [];
+      if (item.sameCategory) reasons.push(`cùng danh mục ${row.category_name}`);
+      if (item.priceIsClose) reasons.push("mức giá tương đương");
+      return {
+        food: mapFood(row),
+        reason: reasons.length > 0 ? `Có ${reasons.join(", ")}` : "Có đặc điểm tương tự",
+      };
+    });
+
+    res.json({ success: true, foods });
+  } catch (error) {
+    logger.error("Get similar foods error:", error);
+    res.status(500).json({ success: false, message: "Lỗi khi lấy món tương tự" });
   }
 };
 

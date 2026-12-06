@@ -37,6 +37,7 @@ import com.foodgo_app.model.response.SaveAddressRequest;
 import com.foodgo_app.model.response.ReviewListResponse;
 import com.foodgo_app.model.response.ReviewResponse;
 import com.foodgo_app.model.response.SetDriverFlagRequest;
+import com.foodgo_app.model.response.SimilarFoodsResponse;
 import com.foodgo_app.model.response.SimpleResponse;
 import com.foodgo_app.model.response.UpdateDriverLocationRequest;
 import com.foodgo_app.model.response.UpdateStatusRequest;
@@ -107,6 +108,11 @@ public interface ApiService {
 
     @GET("api/food/category/{category}")
     Call<FoodListResponse> getFoodByCategory(@Path("category") String category);
+
+    // Content-based filtering (xem backend/db/contentProfile.js): mon tuong tu
+    // theo danh muc + gia, cosine similarity - khac voi AI Recommendation (home).
+    @GET("api/food/{id}/similar")
+    Call<SimilarFoodsResponse> getSimilarFoods(@Path("id") String id);
 
     // AI Search - rule-based truoc, Gemini la fallback phia server
     @POST("api/food/ai-search")

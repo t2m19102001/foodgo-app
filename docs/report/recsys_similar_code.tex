@@ -1,0 +1,109 @@
+\documentclass[12pt,a4paper]{article}
+
+% ===================== Font & ngon ngu =====================
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setmonofont{Courier New}
+
+\usepackage{polyglossia}
+\setmainlanguage{vietnamese}
+
+% ===================== Trang & bo cuc =====================
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{float}
+\usepackage{xcolor}
+
+% ===================== Code listing (den/trang) =====================
+\usepackage{listings}
+\lstdefinestyle{plainmono}{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    framerule=0.4pt,
+    rulecolor=\color{black},
+    backgroundcolor=\color{white},
+    showstringspaces=false,
+    tabsize=2,
+    columns=flexible,
+    xleftmargin=2pt,
+    xrightmargin=2pt,
+}
+\lstset{style=plainmono}
+
+\usepackage[hidelinks]{hyperref}
+
+\title{}
+\date{}
+
+\begin{document}
+
+% ===================================================================
+%  TRANG BIA
+% ===================================================================
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+
+    {\fontsize{13}{15}\selectfont TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT THÀNH PHỐ HỒ CHÍ MINH}\\
+    {\large KHOA CÔNG NGHỆ THÔNG TIN}\\[2.5cm]
+
+    {\Large\bfseries BÁO CÁO BÀI TẬP}\\[0.3cm]
+    {\large Môn: Lập trình ứng dụng di động}\\[1.5cm]
+
+    \rule{0.8\textwidth}{0.6pt}\\[0.4cm]
+    {\LARGE\bfseries TÍCH HỢP CONTENT-BASED FILTERING\\[0.2cm]
+    "MÓN TƯƠNG TỰ" VÀO HỆ THỐNG FOODGO}\\[0.4cm]
+    \rule{0.8\textwidth}{0.6pt}\\[2cm]
+
+    \begin{flushright}
+        \begin{tabular}{ll}
+            Họ và tên sinh viên: & Trần Minh Mẫn \\
+            Mã số sinh viên: & 25TX810012 \\
+            Giảng viên hướng dẫn: & Nguyễn Thủy An \\
+        \end{tabular}
+    \end{flushright}
+
+    \vfill
+    {\large Tháng 11, 2026}
+\end{titlepage}
+
+% ===================================================================
+%  CODE
+% ===================================================================
+
+\noindent{\small\textbf{\texttt{backend/db/contentProfile.js}}}
+\lstinputlisting{../../backend/db/contentProfile.js}
+
+\noindent{\small\textbf{\texttt{backend/controllers/foodController.js (import)}}}
+\lstinputlisting[firstline=7,lastline=9]{../../backend/controllers/foodController.js}
+
+\noindent{\small\textbf{\texttt{backend/controllers/foodController.js (getFoodSimilar)}}}
+\lstinputlisting[firstline=157,lastline=195]{../../backend/controllers/foodController.js}
+
+\noindent{\small\textbf{\texttt{backend/routers/foodRouter.js}}}
+\lstinputlisting{../../backend/routers/foodRouter.js}
+
+\noindent{\footnotesize\textbf{\texttt{app/src/main/java/com/foodgo\_app/model/response/SimilarFoodsResponse.java}}}
+\lstinputlisting{../../app/src/main/java/com/foodgo_app/model/response/SimilarFoodsResponse.java}
+
+\noindent{\small\textbf{\texttt{app/src/main/java/com/foodgo\_app/repository/FoodRepository.java}}}
+\lstinputlisting{../../app/src/main/java/com/foodgo_app/repository/FoodRepository.java}
+
+\noindent{\small\textbf{\texttt{app/src/main/java/com/foodgo\_app/api/ApiService.java (import)}}}
+\lstinputlisting[firstline=39,lastline=41]{../../app/src/main/java/com/foodgo_app/api/ApiService.java}
+
+\noindent{\small\textbf{\texttt{app/src/main/java/com/foodgo\_app/api/ApiService.java (endpoint)}}}
+\lstinputlisting[firstline=108,lastline=115]{../../app/src/main/java/com/foodgo_app/api/ApiService.java}
+
+\noindent{\small\textbf{\texttt{app/src/main/java/com/foodgo\_app/ui/home/FoodDetailViewModel.java}}}
+\lstinputlisting{../../app/src/main/java/com/foodgo_app/ui/home/FoodDetailViewModel.java}
+
+\noindent{\small\textbf{\texttt{app/src/main/java/com/foodgo\_app/ui/home/FoodDetailActivity.java}}}
+\lstinputlisting{../../app/src/main/java/com/foodgo_app/ui/home/FoodDetailActivity.java}
+
+\noindent{\small\textbf{\texttt{app/src/main/res/layout/activity\_food\_detail.xml}}}
+\lstinputlisting{../../app/src/main/res/layout/activity_food_detail.xml}
+
+\end{document}

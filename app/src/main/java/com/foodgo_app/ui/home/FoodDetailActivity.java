@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
 import com.google.android.material.button.MaterialButton;
 import com.foodgo_app.R;
+import com.foodgo_app.adapter.RecommendationAdapter;
 import com.foodgo_app.adapter.ReviewAdapter;
 import com.foodgo_app.model.Food;
 import com.foodgo_app.ui.review.AddEditReviewActivity;
@@ -30,6 +31,7 @@ public class FoodDetailActivity extends AppCompatActivity {
 
     private FoodDetailViewModel viewModel;
     private ReviewAdapter reviewAdapter;
+    private RecommendationAdapter similarFoodsAdapter;
     private String foodId;
 
     private ImageView imageFood;
@@ -40,6 +42,7 @@ public class FoodDetailActivity extends AppCompatActivity {
     private ProgressBar progressBar;
     private MaterialButton btnAddToCart;
     private MaterialButton btnWriteReview;
+    private View layoutSimilarFoods;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,10 +68,20 @@ public class FoodDetailActivity extends AppCompatActivity {
         btnAddToCart = findViewById(R.id.btn_add_to_cart);
         btnWriteReview = findViewById(R.id.btn_write_review);
         RecyclerView recyclerReview = findViewById(R.id.recycler_review);
+        layoutSimilarFoods = findViewById(R.id.layout_similar_foods);
+        RecyclerView recyclerSimilarFoods = findViewById(R.id.recycler_similar_foods);
 
         reviewAdapter = new ReviewAdapter();
         recyclerReview.setLayoutManager(new LinearLayoutManager(this));
         recyclerReview.setAdapter(reviewAdapter);
+
+        similarFoodsAdapter = new RecommendationAdapter(item -> {
+            Intent intent = new Intent(this, FoodDetailActivity.class);
+            intent.putExtra(EXTRA_FOOD_ID, item.getFood().getId());
+            startActivity(intent);
+        });
+        recyclerSimilarFoods.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+        recyclerSimilarFoods.setAdapter(similarFoodsAdapter);
 
         viewModel = new ViewModelProvider(this).get(FoodDetailViewModel.class);
 
@@ -90,6 +103,7 @@ public class FoodDetailActivity extends AppCompatActivity {
 
         viewModel.loadFood(foodId);
         viewModel.loadReviews(foodId);
+        viewModel.loadSimilarFoods(foodId);
     }
 
     @Override
@@ -122,6 +136,11 @@ public class FoodDetailActivity extends AppCompatActivity {
             if (message != null && !message.isEmpty()) {
                 Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
             }
+        });
+
+        viewModel.getSimilarFoods().observe(this, items -> {
+            similarFoodsAdapter.setItems(items);
+            layoutSimilarFoods.setVisibility(similarFoodsAdapter.isEmpty() ? View.GONE : View.VISIBLE);
         });
     }
 

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/surface"
@@ -76,6 +77,36 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
                         android:lineSpacingExtra="4dp" />
+
+                    <!-- Content-based filtering (xem backend/db/contentProfile.js): mon
+                         tuong tu theo danh muc + gia, an ca khoi khi rong -->
+                    <LinearLayout
+                        android:id="@+id/layout_similar_foods"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="22dp"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            style="@style/Text.App.Section"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Món tương tự" />
+
+                        <androidx.recyclerview.widget.RecyclerView
+                            android:id="@+id/recycler_similar_foods"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:layout_marginStart="-20dp"
+                            android:layout_marginEnd="-20dp"
+                            android:clipToPadding="false"
+                            android:orientation="horizontal"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            tools:listitem="@layout/item_recommendation_food" />
+                    </LinearLayout>
 
                     <View
                         android:layout_width="match_parent"

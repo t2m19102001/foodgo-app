@@ -5,6 +5,7 @@ import {
   listFood,
   getFoodById,
   getFoodByCategory,
+  getFoodSimilar,
   updateFood,
   removeFood,
   aiSearchFood,
@@ -27,6 +28,7 @@ const aiSearchLimiter = rateLimit({
 foodRouter.get("/", listFood);
 foodRouter.post("/ai-search", aiSearchLimiter, aiSearchFood);
 foodRouter.get("/category/:category", getFoodByCategory);
+foodRouter.get("/:id/similar", getFoodSimilar);
 foodRouter.get("/:id", getFoodById);
 foodRouter.post("/", adminMiddleware, uploadMiddleware.single("image"), handleUploadError, validateUploadedImage, addFood);
 foodRouter.put("/:id", adminMiddleware, uploadMiddleware.single("image"), handleUploadError, validateUploadedImage, updateFood);

@@ -9,9 +9,11 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.foodgo_app.util.ApiErrorUtils;
 import com.foodgo_app.model.Food;
+import com.foodgo_app.model.RecommendedFood;
 import com.foodgo_app.model.Review;
 import com.foodgo_app.model.response.FoodDetailResponse;
 import com.foodgo_app.model.response.ReviewListResponse;
+import com.foodgo_app.model.response.SimilarFoodsResponse;
 import com.foodgo_app.repository.CartRepository;
 import com.foodgo_app.repository.FoodRepository;
 import com.foodgo_app.repository.ReviewRepository;
@@ -34,6 +36,10 @@ public class FoodDetailViewModel extends AndroidViewModel {
     private final MutableLiveData<Boolean> loading = new MutableLiveData<>(false);
     private final MutableLiveData<String> error = new MutableLiveData<>();
     private final MutableLiveData<String> addedToCartMessage = new MutableLiveData<>();
+    // Content-based filtering (xem backend/db/contentProfile.js) - khong lien
+    // quan den HomeViewModel.forYou/topRated (nhung cai do la rule-based tren
+    // lich su don hang).
+    private final MutableLiveData<List<RecommendedFood>> similarFoods = new MutableLiveData<>(new ArrayList<>());
 
     public FoodDetailViewModel(@NonNull Application application) {
         super(application);
@@ -50,6 +56,7 @@ public class FoodDetailViewModel extends AndroidViewModel {
     // Xoa loi sau khi da hien Toast de khong hien lai khi xoay man hinh
     public void clearError() { error.setValue(null); }
     public LiveData<String> getAddedToCartMessage() { return addedToCartMessage; }
+    public LiveData<List<RecommendedFood>> getSimilarFoods() { return similarFoods; }
 
     public void loadFood(String foodId) {
         loading.setValue(true);
@@ -88,6 +95,25 @@ public class FoodDetailViewModel extends AndroidViewModel {
             @Override
             public void onFailure(@NonNull Call<ReviewListResponse> call, @NonNull Throwable t) {
                 error.setValue("Không thể kết nối tới server: " + t.getMessage());
+            }
+        });
+    }
+
+    public void loadSimilarFoods(String foodId) {
+        foodRepository.getSimilarFoods(foodId).enqueue(new Callback<SimilarFoodsResponse>() {
+            @Override
+            public void onResponse(@NonNull Call<SimilarFoodsResponse> call, @NonNull Response<SimilarFoodsResponse> response) {
+                SimilarFoodsResponse body = response.body();
+                // Khu vuc goi y khong phai tinh nang chinh - loi o day khong can
+                // bao Toast lam phien nguoi dung, chi don gian la an khu vuc di.
+                if (response.isSuccessful() && body != null && body.isSuccess()) {
+                    similarFoods.setValue(body.getFoods() != null ? body.getFoods() : new ArrayList<>());
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<SimilarFoodsResponse> call, @NonNull Throwable t) {
+                // bo qua - xem ly do o onResponse
             }
         });
     }
