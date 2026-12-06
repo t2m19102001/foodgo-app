@@ -1,0 +1,414 @@
+\documentclass[12pt,a4paper]{article}
+
+% ===================== Font & ngon ngu =====================
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setmonofont{Courier New}
+
+\usepackage{polyglossia}
+\setmainlanguage{vietnamese}
+
+% ===================== Trang & bo cuc =====================
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{float}
+
+% ===================== Bang (khong to mau) =====================
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+
+% ===================== So do (TikZ, khong to mau) =====================
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,calc,patterns}
+\usepackage{microtype}
+
+% ===================== Code listing (den/trang) =====================
+\usepackage{listings}
+\lstdefinestyle{plainmono}{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    framerule=0.4pt,
+    rulecolor=\color{black},
+    backgroundcolor=\color{white},
+    showstringspaces=false,
+    tabsize=2,
+    columns=flexible,
+    xleftmargin=2pt,
+    xrightmargin=2pt,
+}
+\lstset{style=plainmono}
+
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+
+\titleformat{\section}{\large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{1em}{}
+
+\title{}
+\date{}
+
+\begin{document}
+
+% ===================================================================
+%  TRANG BIA
+% ===================================================================
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+
+    {\fontsize{13}{15}\selectfont TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT THÀNH PHỐ HỒ CHÍ MINH}\\
+    {\large KHOA CÔNG NGHỆ THÔNG TIN}\\[2.5cm]
+
+    {\Large\bfseries BÁO CÁO BÀI TẬP}\\[0.3cm]
+    {\large Môn: Lập trình ứng dụng di động}\\[1.5cm]
+
+    \rule{0.8\textwidth}{0.6pt}\\[0.4cm]
+    {\LARGE\bfseries TÌM HIỂU VÀ KIỂM THỬ CÁC CHỨC NĂNG AI\\[0.2cm]
+    TRONG HỆ THỐNG ĐẶT ĐỒ ĂN FOODGO:\\[0.2cm]
+    CHATBOT, TÌM KIẾM VÀ GỢI Ý THÔNG MINH}\\[0.4cm]
+    \rule{0.8\textwidth}{0.6pt}\\[2cm]
+
+    \begin{flushright}
+        \begin{tabular}{ll}
+            Họ và tên sinh viên: & Trần Minh Mẫn \\
+            Mã số sinh viên: & 25TX810012 \\
+            Giảng viên hướng dẫn: & Nguyễn Thủy An \\
+        \end{tabular}
+    \end{flushright}
+
+    \vfill
+    {\large Tháng 11, 2026}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ===================================================================
+\section{Giới thiệu}
+
+\subsection{Bối cảnh đồ án}
+
+FoodGo là ứng dụng đặt đồ ăn trực tuyến cho một nhà hàng duy nhất, gồm hai phần:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Ứng dụng di động Android} viết bằng Java, giao diện XML, theo mô hình MVVM (gồm Activity/Fragment, ViewModel và Repository).
+    \item \textbf{Backend} viết bằng Node.js (Express), cơ sở dữ liệu PostgreSQL (triển khai trên Neon), giao tiếp với app qua REST API dạng JSON.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    box/.style={draw=black, thick, rectangle, minimum width=4.1cm, minimum height=1.6cm, align=center, fill=white},
+    lbl/.style={font=\scriptsize\itshape}
+]
+    \node[box] (app) {Ứng dụng Android\\(Java + XML, MVVM)};
+    \node[box, right=2.4cm of app] (backend) {Backend Node.js\\(Express, REST API)};
+    \node[box, right=2.4cm of backend] (db) {PostgreSQL\\(Neon)};
+    \node[box, below=1.4cm of backend] (llm) {LLM ngoài\\(OpenAI-compatible,\\qua Groq)};
+
+    \draw[-{Latex[length=2mm]}] (app) -- (backend) node[midway, above, lbl] {HTTP/JSON};
+    \draw[-{Latex[length=2mm]}] (backend) -- (db) node[midway, above, lbl] {SQL};
+    \draw[-{Latex[length=2mm]}, <->] (backend) -- (llm) node[midway, right, lbl] {HTTPS};
+\end{tikzpicture}
+\caption{Kiến trúc tổng quan của hệ thống FoodGo, có thêm kết nối ra LLM ngoài cho các chức năng AI}
+\end{figure}
+
+Hệ thống đã lần lượt bổ sung các chức năng cốt lõi (đặt hàng, thanh toán VNPay/ZaloPay, đánh giá) và các chức năng nâng cao hơn qua nhiều đợt, trong đó có một đợt nâng cấp gồm 6 module: bản đồ (Maps), thanh toán ZaloPay, \textbf{AI Chatbot}, \textbf{AI Search/Recommendation}, chia sẻ vị trí giao hàng (Location Sharing) và ước tính thời gian giao hàng thông minh (Smart ETA). Ba chức năng đầu tiên trong nhóm "AI" -- Chatbot hỗ trợ khách hàng, Tìm kiếm thông minh bằng ngôn ngữ tự nhiên, và Gợi ý món ăn trên trang chủ -- là trọng tâm của báo cáo này.
+
+\subsection{Mục tiêu báo cáo}
+
+Khác với các báo cáo trước (voucher, điểm thưởng) trình bày việc \emph{xây dựng mới hoàn toàn} một chức năng, ba chức năng AI nêu trên \textbf{đã được cài đặt sẵn} trong mã nguồn từ đợt nâng cấp trước. Báo cáo này vì vậy tập trung vào:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Khảo sát và phân tích thiết kế} thực tế của ba chức năng: luồng xử lý, mô hình dữ liệu, các API liên quan.
+    \item \textbf{Kiểm thử xác nhận lại} toàn bộ test có sẵn (bao gồm cả các test tích hợp cơ sở dữ liệu trước đó bị bỏ sót do thiếu cấu hình môi trường) và bổ sung kiểm thử thủ công qua HTTP thật, gọi trực tiếp API đang chạy kèm LLM thật (qua Groq), để xác nhận ba chức năng hoạt động đúng trong thực tế chứ không chỉ "có mã nguồn".
+    \item \textbf{Phân tích các quyết định kỹ thuật đáng chú ý}, đặc biệt là lý do vì sao chức năng Gợi ý (Recommendation) được cố tình thiết kế \emph{không gọi LLM}, khác với Chatbot và một phần của Tìm kiếm AI.
+\end{enumerate}
+
+% ===================================================================
+\section{Phân tích thiết kế ba chức năng AI}
+
+Cả ba chức năng đều phục vụ cùng một mục tiêu nghiệp vụ -- giúp khách hàng tìm và chọn món ăn nhanh hơn -- nhưng theo ba cách tiếp cận kỹ thuật khác nhau, được tóm tắt ở Bảng~\ref{tab:overview}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}p{3cm}p{4.3cm}p{2.3cm}p{3.6cm}@{}}
+\toprule
+\textbf{Chức năng} & \textbf{Mục đích} & \textbf{Có dùng LLM?} & \textbf{Nguồn dữ liệu trả về} \\
+\midrule
+AI Chatbot & Trả lời hội thoại tự do: hỏi món ăn, giá, trạng thái đơn hàng & Có, bắt buộc & LLM, nhưng chỉ qua function-calling đọc từ DB thật \\
+AI Search & Hiểu câu tìm kiếm tiếng Việt tự nhiên (giá, danh mục, đánh giá) & Có, nhưng chỉ fallback & Luôn là câu SQL thật (\texttt{searchFoods}) \\
+AI Recommendation & Gợi ý "Dành cho bạn" / "Được đánh giá cao" trên trang chủ & Không & Hoàn toàn truy vấn SQL + template câu chữ \\
+\bottomrule
+\end{tabular}
+\caption{So sánh ba chức năng AI của FoodGo}
+\label{tab:overview}
+\end{table}
+
+\subsection{AI Chatbot}
+
+Chatbot trả lời khách hàng theo hình thức hội thoại nhiều lượt (1 cuộc hội thoại/tài khoản, lưu lại lịch sử). Nguyên tắc thiết kế cốt lõi, thể hiện ngay trong \texttt{SYSTEM\_INSTRUCTION} của \texttt{backend/controllers/chatController.js}, là: \emph{khi khách hỏi về món ăn, giá hoặc đơn hàng, model bắt buộc phải gọi tool để lấy dữ liệu thật rồi mới trả lời, không được tự bịa}. Đây là kỹ thuật \textbf{function-calling / tool-use} -- model không trực tiếp biết thực đơn hay đơn hàng của khách, mà chỉ được quyền gọi ba hàm cố định do backend định nghĩa (Mục~\ref{sec:chatbot-install}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.5cm,
+    proc/.style={draw=black, thick, rectangle, rounded corners=1pt, minimum width=8.4cm, minimum height=0.9cm, align=center, fill=white, font=\small},
+    dec/.style={draw=black, thick, diamond, aspect=3.2, minimum width=6.4cm, minimum height=1.1cm, align=center, fill=white, font=\small},
+    term/.style={draw=black, thick, rectangle, rounded corners=6pt, minimum width=5.2cm, minimum height=0.8cm, align=center, fill=white, font=\small},
+    lbl/.style={font=\scriptsize}
+]
+    \node[proc] (start) {Nhận tin nhắn, nạp 10 tin nhắn gần nhất làm ngữ cảnh};
+    \node[proc, below=of start] (call) {Gọi LLM kèm khai báo 3 tool (search\_menu, get\_food\_detail, get\_my\_order\_status)};
+    \node[dec, below=of call] (needtool) {Model có yêu\\cầu gọi tool?};
+    \node[proc, below=of needtool] (exec) {Chạy tool trên DB thật, nối kết quả vào hội thoại};
+    \node[term, right=2.6cm of needtool] (reply) {Trả lời cho khách,\\lưu vào lịch sử};
+
+    \draw[-{Latex[length=2mm]}] (start) -- (call);
+    \draw[-{Latex[length=2mm]}] (call) -- (needtool);
+    \draw[-{Latex[length=2mm]}] (needtool) -- (exec) node[midway, left, lbl] {Có};
+    \draw[-{Latex[length=2mm]}] (needtool) -- (reply) node[midway, above, lbl] {Không};
+    \draw[-{Latex[length=2mm]}] (exec.east) -| ++(2.4,0) |- (call.east) node[near start, right, lbl] {gọi lại (tối đa 3 vòng)};
+\end{tikzpicture}
+\caption{Luồng xử lý một tin nhắn của AI Chatbot (backend/controllers/chatController.js)}
+\end{figure}
+
+Vòng lặp gọi LLM--chạy tool bị giới hạn tối đa \texttt{MAX\_TOOL\_ROUNDS = 3} vòng để tránh model gọi tool liên tục không hồi đáp; nếu lỗi gọi LLM (hết hạn mức, mất mạng...), hệ thống trả về một câu trả lời "đang bận" (\texttt{degraded: true}) thay vì làm hỏng cả yêu cầu. Tin nhắn cũng bị giới hạn 1000 ký tự để kiểm soát chi phí gọi API.
+
+\subsection{AI Search}
+
+AI Search cho phép khách gõ một câu tìm kiếm tự nhiên bằng tiếng Việt (ví dụ "gà rán giá dưới 100k đánh giá cao") thay vì phải tự chọn bộ lọc. Điểm thiết kế quan trọng nhất là \textbf{rule-based luôn chạy trước}: hàm thuần \texttt{parseSearchIntent} (backend/util/searchIntent.js) dùng các biểu thức chính quy để nhận diện giá ("dưới X", "trên X", đơn vị "k"/"nghìn"), tên danh mục khớp với danh mục thật đang có, và cụm "đánh giá cao" ($\Rightarrow$ \texttt{minRating = 4}). Việc này miễn phí và tức thì, không cần gọi mạng.
+
+Chỉ khi rule-based không tự tin xử lý được câu hỏi (cờ \texttt{needsLlmFallback}, ví dụ câu có nhiều tính từ phức tạp không khớp rule nào) thì hệ thống mới gọi LLM -- và LLM \textbf{chỉ được quyết định các tham số lọc dạng JSON} (keyword, minPrice, maxPrice, categoryName, minRating), tuyệt đối không được tự trả về danh sách món ăn. Câu truy vấn SQL thật (\texttt{searchFoods}) luôn là nguồn dữ liệu cuối cùng, nên dù LLM "nói" gì, kết quả trả về vẫn luôn là món ăn có thật trong thực đơn.
+
+Hệ thống cũng chủ động nhận diện và báo rõ các tiêu chí \textbf{chưa được hỗ trợ} (ví dụ khuyến mãi, khoảng cách tới nhà hàng, số lượng người ăn) thay vì âm thầm bỏ qua -- trả về trong trường \texttt{unsupported} để phía Android có thể hiển thị cảnh báo cho khách thay vì để khách tưởng nhầm hệ thống đã lọc đúng ý.
+
+\subsection{AI Recommendation}
+
+Khác với hai chức năng trên, phần gợi ý trên trang chủ (\texttt{forYou} -- "Dành cho bạn" và \texttt{topRated} -- "Được đánh giá cao") \textbf{hoàn toàn không gọi LLM}. Đây là một quyết định kỹ thuật có chủ đích, được ghi rõ trong chú thích đầu file \texttt{backend/controllers/recommendationController.js}:
+
+\begin{quote}
+\small\itshape
+"\texttt{reason} là chuỗi dựng TỪ SỐ LIỆU THẬT bằng template, KHÔNG gọi LLM -- tránh tốn phí/rủi ro bịa lý do mỗi lần mở Home."
+\end{quote}
+
+Vì trang chủ được mở mỗi khi khách vào app (tần suất gọi rất cao), gọi LLM cho mỗi lần mở sẽ vừa tốn chi phí, vừa có nguy cơ model "bịa" ra lý do không khớp dữ liệu thật. Thay vào đó, lý do gợi ý được dựng bằng template đơn giản từ số liệu SQL thật, ví dụ \texttt{"Bạn đã đặt món này 3 lần"} hoặc \texttt{"4.7/5 từ 3 lượt đánh giá"}. "Dành cho bạn" ưu tiên món khách đã đặt nhiều lần nhất (lọc theo đơn \texttt{delivered}); nếu khách chưa có lịch sử mua hàng, hệ thống tự động chuyển sang hiển thị món bán chạy nhất toàn hệ thống (\texttt{popularQuery}) để tránh trả về danh sách rỗng. "Được đánh giá cao" chỉ xét những món có từ 2 lượt đánh giá trở lên, tránh một món chỉ có 1 đánh giá 5 sao gây sai lệch thứ hạng.
+
+% ===================================================================
+\section{Thiết kế API}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}p{1.6cm}p{4.6cm}p{2cm}p{5.4cm}@{}}
+\toprule
+\textbf{Method} & \textbf{Endpoint} & \textbf{Quyền} & \textbf{Mô tả} \\
+\midrule
+POST & /api/chat/message & Khách hàng & Gửi 1 tin nhắn, nhận câu trả lời từ chatbot (rate-limit 20 tin/10 phút) \\
+GET  & /api/chat/history & Khách hàng & Lấy lịch sử hội thoại của chính người dùng (tối đa 50 tin gần nhất) \\
+POST & /api/food/ai-search & Công khai & Tìm món bằng câu tiếng Việt tự nhiên, tham số \texttt{q} (tối đa 200 ký tự) \\
+GET  & /api/recommendations/home & Khách hàng & Lấy hai danh sách gợi ý "Dành cho bạn" và "Được đánh giá cao" \\
+\bottomrule
+\end{tabular}
+\caption{Danh sách API của ba chức năng AI}
+\end{table}
+
+Chỉ \texttt{/api/food/ai-search} là công khai (không cần đăng nhập), vì tìm món ăn cũng cần hoạt động được cho khách chưa có tài khoản; hai API còn lại đều yêu cầu \texttt{authMiddleware} vì gắn với lịch sử/đơn hàng của từng tài khoản cụ thể.
+
+% ===================================================================
+\section{Cài đặt}
+
+\subsection{Phía backend}
+
+\subsubsection{AI Chatbot: khai báo và thực thi tool}
+\label{sec:chatbot-install}
+
+Ba tool được khai báo thuần (không gắn với khung của riêng OpenAI hay Gemini) trong \texttt{backend/util/chatTools.js}, sau đó mới được bọc theo đúng khung \texttt{\{type: "function", function: \{...\}\}} của OpenAI ngay trong \texttt{chatController.js}:
+
+\begin{lstlisting}[language=Java, caption={Thực thi tool trên dữ liệu thật (backend/util/chatTools.js, rút gọn)}]
+export const executeChatTool = async (name, args, ctx) => {
+  switch (name) {
+    case "search_menu": {
+      const rows = await searchFoods({ keyword: args?.keyword,
+        categoryName: args?.categoryName, minPrice: args?.minPrice,
+        maxPrice: args?.maxPrice, minRating: args?.minRating, limit: 10 });
+      return { foods: rows.map(mapFood) };
+    }
+    case "get_my_order_status": {
+      // KHONG nhan tham so tu model - luon dung ctx.userId cua CHINH
+      // nguoi dang chat, khong the dung de xem don cua nguoi khac.
+      const { rows } = await listOrdersForUser({ userId: ctx.userId, limit: 5, skip: 0 });
+      return { orders: rows.map(toOrder) };
+    }
+    // ... get_food_detail tuong tu search_menu
+  }
+};
+\end{lstlisting}
+
+Điểm an toàn quan trọng: \texttt{get\_my\_order\_status} không nhận bất kỳ tham số nào từ model -- \texttt{userId} luôn lấy từ phiên đăng nhập thật (\texttt{ctx.userId}, do \texttt{chatController} gán), nên model không thể "ảo giác" ra một \texttt{userId} khác để đọc được đơn hàng của người khác.
+
+\subsubsection{AI Search: rule-based trước, LLM chỉ là fallback}
+
+\begin{lstlisting}[language=Java, caption={Luồng xử lý trong aiSearchFood (backend/controllers/foodController.js, rút gọn)}]
+let intent = parseSearchIntent(q, categoryNames);
+if (intent.needsLlmFallback) {
+  intent = await refineWithLlm(q, categoryNames, intent);
+}
+const foods = await searchFoods({
+  keyword: intent.keyword, categoryName: intent.categoryName,
+  minPrice: intent.minPrice, maxPrice: intent.maxPrice,
+  minRating: intent.minRating, limit: 20,
+});
+res.json({ success: true, foods: foods.map(mapFood), unsupported: intent.unsupported || [] });
+\end{lstlisting}
+
+\subsubsection{AI Recommendation: truy vấn thống kê thuần SQL}
+
+\begin{lstlisting}[language=Java, caption={Dựng lý do gợi ý từ số liệu thật, không qua LLM (backend/controllers/recommendationController.js)}]
+const toForYouItem = (row) => ({
+  food: mapFood(row),
+  reason: `Ban da dat mon nay ${row.times_ordered} lan`,
+});
+const toTopRatedItem = (row) => ({
+  food: mapFood(row),
+  reason: `${Number(row.avg_rating).toFixed(1)}/5 tu ${row.review_count} luot danh gia`,
+});
+\end{lstlisting}
+
+\subsection{Phía ứng dụng Android}
+
+Cả ba chức năng đều được tích hợp đầy đủ theo kiến trúc MVVM đã dùng xuyên suốt ứng dụng:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Chatbot}: màn hình \texttt{ui/chat/ChatActivity.java} hiển thị hội thoại dạng bong bóng chat (\texttt{item\_chat\_message\_user.xml}/\texttt{item\_chat\_message\_bot.xml}), điều khiển bởi \texttt{ChatViewModel} và \texttt{ChatRepository}, gọi hai endpoint \texttt{api/chat/message} và \texttt{api/chat/history} khai báo tại \texttt{api/ApiService.java}.
+    \item \textbf{AI Search}: khách gõ câu tìm kiếm tự nhiên, \texttt{FoodRepository} gọi \texttt{api/food/ai-search} qua model \texttt{AiSearchRequest}/\texttt{AiSearchResponse}.
+    \item \textbf{Recommendation}: \texttt{HomeFragment}/\texttt{HomeViewModel} tự động tải danh sách gợi ý khi mở trang chủ qua \texttt{api/recommendations/home}, hiển thị bằng \texttt{RecommendationAdapter} và layout \texttt{item\_recommendation\_food.xml} (gồm cả dòng lý do gợi ý trả về từ server).
+\end{itemize}
+
+Giống cách voucher/điểm thưởng tách việc kiểm tra thật ra phía backend, ở đây phía Android cũng không tự suy luận AI nào cả -- toàn bộ xử lý ngôn ngữ tự nhiên và logic gợi ý nằm hoàn toàn ở backend; Android chỉ hiển thị kết quả trả về.
+
+% ===================================================================
+\section{Kiểm thử}
+
+\subsection{Kiểm thử đơn vị và tích hợp (có sẵn trong mã nguồn)}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}p{5.4cm}p{1.6cm}p{6.6cm}@{}}
+\toprule
+\textbf{File test} & \textbf{Số test} & \textbf{Nội dung} \\
+\midrule
+\texttt{test/searchIntent.test.js} & 15 & Test thuần cho \texttt{parseSearchIntent}: nhận diện giá, đơn vị "k"/"nghìn", danh mục thật, cụm "đánh giá cao", phát hiện tiêu chí chưa hỗ trợ (khuyến mãi, khoảng cách, số người), câu phức tạp kích hoạt \texttt{needsLlmFallback} \\
+\texttt{test/chat.db.test.js} & 5 & Test tích hợp DB thật: tạo đúng 1 conversation/user và lưu đúng thứ tự tin nhắn; chặn tin nhắn rỗng/quá dài; khi lỗi gọi LLM vẫn giữ tin nhắn của khách và trả reply "degraded"; \texttt{get\_my\_order\_status} chỉ đọc đơn của chính người đang chat; lấy lịch sử đúng thứ tự thời gian \\
+\texttt{test/recommendation.db.test.js} & 4 & Test tích hợp DB thật: "Dành cho bạn" sắp theo số lần đặt giảm dần, bỏ qua món hết hàng; đơn pending/cancelled không được tính, chỉ tính đơn \texttt{delivered}; khi user chưa có lịch sử thì fallback về món phổ biến toàn hệ thống; "Được đánh giá cao" sắp theo điểm trung bình giảm dần, bỏ qua món có dưới 2 đánh giá \\
+\bottomrule
+\end{tabular}
+\caption{Các bộ test liên quan đến ba chức năng AI}
+\end{table}
+
+\textbf{Phát hiện quan trọng trước khi kiểm thử}: hai file \texttt{chat.db.test.js} và \texttt{recommendation.db.test.js} phụ thuộc biến môi trường \texttt{TEST\_DATABASE\_URL} trỏ vào một PostgreSQL thật. Nếu thiếu biến này, các test này \textbf{âm thầm bị bỏ qua (skip)} và \texttt{npm test} vẫn báo xanh như bình thường -- dễ gây hiểu lầm là đã kiểm tra xong trong khi 9/267 test (cộng thêm các file \texttt{.db.test.js} khác của voucher, điểm thưởng...) chưa từng thực sự chạy. Báo cáo này chạy lại toàn bộ với \texttt{TEST\_DATABASE\_URL} trỏ đúng cơ sở dữ liệu test cục bộ \texttt{foodgo\_test} để xác nhận số liệu thật.
+
+\subsection{Kết quả chạy toàn bộ bộ kiểm thử}
+
+\begin{lstlisting}[caption={Lệnh chạy test với cơ sở dữ liệu thật}]
+cd backend && TEST_DATABASE_URL="postgres://postgres@127.0.0.1:5432/foodgo_test" npm test
+\end{lstlisting}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Bộ test} & \textbf{Số test case} & \textbf{Pass} & \textbf{Fail/Skip} \\
+\midrule
+Toàn bộ \texttt{npm test} của dự án (mọi module) & 267 & 267 & 0 \\
+\quad trong đó \texttt{searchIntent.test.js} (AI Search) & 15 & 15 & 0 \\
+\quad trong đó \texttt{chat.db.test.js} (AI Chatbot) & 5 & 5 & 0 \\
+\quad trong đó \texttt{recommendation.db.test.js} (AI Recommendation) & 4 & 4 & 0 \\
+\bottomrule
+\end{tabular}
+\caption{Kết quả chạy toàn bộ \texttt{npm test} với \texttt{TEST\_DATABASE\_URL} trỏ đúng DB test -- không còn test nào bị skip}
+\end{table}
+
+Toàn bộ 267 test case của dự án (bao gồm cả các chức năng voucher, điểm thưởng, thanh toán... đã kiểm thử ở các báo cáo trước) đều pass, xác nhận việc chạy lại với cấu hình DB đúng không làm lộ ra lỗi hồi quy (regression) nào.
+
+\subsection{Kiểm thử thủ công qua HTTP thật, kèm LLM thật}
+
+Khác với các báo cáo trước (nơi phần "kiểm thử thủ công" chỉ dùng COD/giả lập), ở đây nhóm thực hiện khởi chạy server backend thật, trỏ vào \texttt{foodgo\_test}, với \texttt{OPENAI\_API\_BASE} trỏ tới Groq và \texttt{OPENAI\_API\_KEY} thật đã cấu hình sẵn trong \texttt{.env} -- tức là gọi \textbf{đúng một LLM thật đang chạy}, không phải mock.
+
+\textbf{AI Search} -- câu hỏi khớp rule-based, không cần LLM:
+\begin{lstlisting}[caption={POST /api/food/ai-search -- "món đánh giá cao"}]
+{"q": "mon danh gia cao"}
+
+{
+  "success": true,
+  "foods": [
+    {"name": "Mon 1 review", "avgRating": 5,   "reviewCount": 1},
+    {"name": "Mon diem cao", "avgRating": 4.7, "reviewCount": 3}
+  ],
+  "unsupported": []
+}
+\end{lstlisting}
+Kết quả loại đúng món có \texttt{avgRating = 3.0} (dưới ngưỡng \texttt{minRating = 4} mà rule "đánh giá cao" quy định) -- xác nhận bộ lọc rule-based hoạt động đúng trên dữ liệu thật.
+
+\textbf{AI Chatbot} -- gọi LLM thật qua Groq, có xác thực bằng JWT của tài khoản vừa đăng ký:
+\begin{lstlisting}[caption={POST /api/chat/message -- hỏi về món cay}]
+{"message": "Quan co mon gi cay khong, goi y giup minh voi"}
+
+{
+  "success": true,
+  "reply": "Hien tai trong thuc don cua chung toi chua co mon cay nao
+  duoc liet ke. Neu muon tim mon khac hoac cap nhat, ban cu cho toi
+  biet nhe!"
+}
+\end{lstlisting}
+Vì dữ liệu test chỉ có 3 món (không món nào thuộc nhóm "cay"), model đã gọi tool \texttt{search\_menu} (xác nhận qua log server), không tìm thấy kết quả phù hợp, và trả lời đúng theo \texttt{SYSTEM\_INSTRUCTION} là "nói rõ không tìm thấy, đừng đoán bừa" -- thay vì bịa ra một món cay không có thật.
+
+\textbf{AI Recommendation} -- không gọi LLM, chỉ truy vấn SQL:
+\begin{lstlisting}[caption={GET /api/recommendations/home}]
+{
+  "success": true,
+  "forYou": [],
+  "topRated": [
+    {"food": {"name": "Mon diem cao"}, "reason": "4.7/5 tu 3 luot danh gia"},
+    {"food": {"name": "Mon diem trung"}, "reason": "3.0/5 tu 2 luot danh gia"}
+  ]
+}
+\end{lstlisting}
+\texttt{forYou} rỗng vì tài khoản test vừa đăng ký chưa từng đặt đơn nào thành công (\texttt{delivered}) -- đúng thiết kế fallback đã nêu ở Mục 2.3, không rơi vào trường hợp fallback vì số liệu món phổ biến toàn hệ thống của DB test cũng chưa có đơn \texttt{delivered} nào khác. \texttt{topRated} liệt kê đúng 2 món đạt ngưỡng tối thiểu 2 đánh giá, sắp theo điểm trung bình giảm dần, với lý do dựng từ đúng số liệu thật, không phải văn bản do LLM sinh ra.
+
+\emph{Ghi chú:} tương tự ghi chú ở báo cáo điểm thưởng trước, phần trình diễn trực quan trên dùng kết quả gọi API thật (đã xác nhận đúng thiết kế, bao gồm cả gọi LLM thật) thay cho ảnh chụp trực tiếp giao diện Android do giới hạn thời gian; quy trình chạy máy giả lập và chụp ảnh thật có thể lặp lại tương tự cho \texttt{ChatActivity}, ô tìm kiếm AI và khu vực gợi ý trên trang chủ khi cần bổ sung.
+
+% ===================================================================
+\section{Kết luận và hướng phát triển}
+
+\subsection{Kết quả đạt được}
+
+Báo cáo đã khảo sát, phân tích thiết kế và kiểm thử xác nhận lại ba chức năng AI đã có sẵn trong FoodGo: Chatbot hỗ trợ khách hàng (dùng LLM thật qua function-calling, luôn đọc dữ liệu từ DB thật thay vì để model tự bịa), Tìm kiếm thông minh (rule-based trước, LLM chỉ là lớp fallback quyết định tham số lọc chứ không quyết định kết quả), và Gợi ý món ăn trên trang chủ (hoàn toàn rule-based/thống kê, cố tình không dùng LLM để tránh chi phí và rủi ro bịa dữ liệu ở một màn hình có tần suất mở rất cao). Toàn bộ 267 test case của dự án -- bao gồm 24 test case liên quan trực tiếp tới ba chức năng AI -- đều pass khi chạy với cơ sở dữ liệu test thật, không còn test nào bị bỏ sót do thiếu cấu hình môi trường. Kiểm thử thủ công qua HTTP thật, gọi đúng một LLM thật đang chạy (Groq), xác nhận cả ba chức năng hoạt động đúng với dữ liệu thật trên môi trường chạy thực tế, không chỉ dừng ở mức "biên dịch được".
+
+\subsection{Hạn chế}
+
+\begin{itemize}[leftmargin=*]
+    \item Chatbot giới hạn 1000 ký tự/tin nhắn và tối đa 3 vòng gọi tool liên tiếp -- đủ cho hầu hết câu hỏi thông thường nhưng có thể không đủ cho các yêu cầu đòi hỏi tra cứu nhiều bước.
+    \item AI Search phụ thuộc vào việc có cấu hình \texttt{OPENAI\_API\_KEY} hợp lệ hay không cho các câu hỏi phức tạp (fallback); nếu LLM lỗi hoặc không cấu hình, hệ thống quay về kết quả rule-based đã đoán trước đó (an toàn nhưng có thể kém chính xác hơn với câu hỏi phức tạp).
+    \item Recommendation chưa có màn hình thống kê cho quản trị viên, và thuật toán "Dành cho bạn" mới chỉ dựa trên số lần đã đặt, chưa tính đến yếu tố thời gian gần đây (một món khách từng thích cách đây rất lâu vẫn được xếp ngang với món vừa đặt tuần trước).
+    \item Việc test DB-dependent từng bị skip âm thầm trong một thời gian do thiếu \texttt{TEST\_DATABASE\_URL} là một rủi ro quy trình đã được ghi nhận và khắc phục khi viết báo cáo này, nhưng cho thấy cần một bước kiểm tra tự động (ví dụ CI cảnh báo khi số test chạy thực tế thấp hơn số test khai báo) để tránh tái diễn.
+\end{itemize}
+
+\subsection{Hướng phát triển}
+
+\begin{itemize}[leftmargin=*]
+    \item Thêm trọng số thời gian cho "Dành cho bạn" (ưu tiên lịch sử gần đây hơn lịch sử cũ).
+    \item Cho chatbot truy cập thêm ngữ cảnh khuyến mãi/điểm thưởng hiện có của khách khi hai chức năng đó đã ổn định, để trả lời được các câu hỏi liên quan đến ưu đãi.
+    \item Bổ sung cơ chế theo dõi chi phí gọi LLM (số lượt gọi, token tiêu thụ) cho cả Chatbot và nhánh fallback của AI Search, phục vụ dự báo chi phí vận hành dài hạn.
+    \item Bổ sung kiểm thử end-to-end tự động hoá cho luồng gọi LLM thật (hiện chỉ kiểm thử thủ công), kèm cảnh báo khi test tích hợp DB bị skip ngoài ý muốn.
+\end{itemize}
+
+\end{document}

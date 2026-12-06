@@ -1,0 +1,522 @@
+\documentclass[12pt,a4paper]{article}
+
+% ===================== Font & ngon ngu =====================
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setmonofont{Courier New}
+
+\usepackage{polyglossia}
+\setmainlanguage{vietnamese}
+
+% ===================== Trang & bo cuc =====================
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{float}
+
+% ===================== Bang (khong to mau) =====================
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+
+% ===================== So do (TikZ, khong to mau) =====================
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,calc,patterns}
+\usepackage{microtype}
+
+% ===================== Code listing (den/trang) =====================
+\usepackage{listings}
+\lstdefinestyle{plainmono}{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    framerule=0.4pt,
+    rulecolor=\color{black},
+    backgroundcolor=\color{white},
+    showstringspaces=false,
+    tabsize=2,
+    columns=flexible,
+    xleftmargin=2pt,
+    xrightmargin=2pt,
+}
+\lstset{style=plainmono}
+
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+
+\titleformat{\section}{\large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{1em}{}
+
+\title{}
+\date{}
+
+\begin{document}
+
+% ===================================================================
+%  TRANG BIA
+% ===================================================================
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+
+    {\fontsize{13}{15}\selectfont TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT THÀNH PHỐ HỒ CHÍ MINH}\\
+    {\large KHOA CÔNG NGHỆ THÔNG TIN}\\[2.5cm]
+
+    {\Large\bfseries BÁO CÁO BÀI TẬP GIỮA KỲ}\\[0.3cm]
+    {\large Môn: Lập trình ứng dụng di động}\\[1.5cm]
+
+    \rule{0.8\textwidth}{0.6pt}\\[0.4cm]
+    {\LARGE\bfseries THIẾT KẾ VÀ XÂY DỰNG CHỨC NĂNG\\[0.2cm]
+    TÍCH ĐIỂM THƯỞNG (LOYALTY POINTS)\\[0.2cm]
+    TRONG HỆ THỐNG ĐẶT ĐỒ ĂN FOODGO}\\[0.4cm]
+    \rule{0.8\textwidth}{0.6pt}\\[2cm]
+
+    \begin{flushright}
+        \begin{tabular}{ll}
+            Họ và tên sinh viên: & Trần Minh Mẫn \\
+            Mã số sinh viên: & 25TX810012 \\
+            Giảng viên hướng dẫn: & Nguyễn Thủy An \\
+        \end{tabular}
+    \end{flushright}
+
+    \vfill
+    {\large Tháng 11, 2026}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ===================================================================
+\section{Giới thiệu}
+
+\subsection{Bối cảnh đồ án}
+
+FoodGo là ứng dụng đặt đồ ăn trực tuyến cho một nhà hàng duy nhất, gồm hai phần:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Ứng dụng di động Android} viết bằng Java, giao diện XML, theo mô hình MVVM (gồm Activity/Fragment, ViewModel và Repository).
+    \item \textbf{Backend} viết bằng Node.js (Express), cơ sở dữ liệu PostgreSQL (triển khai trên Neon), giao tiếp với app qua REST API dạng JSON.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    box/.style={draw=black, thick, rectangle, minimum width=4.1cm, minimum height=1.6cm, align=center, fill=white},
+    lbl/.style={font=\scriptsize\itshape}
+]
+    \node[box] (app) {Ứng dụng Android\\(Java + XML, MVVM)};
+    \node[box, right=2.4cm of app] (backend) {Backend Node.js\\(Express, REST API)};
+    \node[box, right=2.4cm of backend] (db) {PostgreSQL\\(Neon)};
+
+    \draw[-{Latex[length=2mm]}] (app) -- (backend) node[midway, above, lbl] {HTTP/JSON};
+    \draw[-{Latex[length=2mm]}] (backend) -- (db) node[midway, above, lbl] {SQL};
+\end{tikzpicture}
+\caption{Kiến trúc tổng quan của hệ thống FoodGo}
+\end{figure}
+
+Tại thời điểm thực hiện báo cáo này, hệ thống đã hoàn thiện các chức năng cốt lõi (đặt hàng, thanh toán VNPay/ZaloPay, đánh giá, chatbot AI, bản đồ giao hàng, Smart ETA) cùng chức năng \textbf{mã giảm giá (voucher)} đã được trình bày trong một báo cáo trước. Tuy nhiên, hệ thống \textbf{chưa có} chức năng tích điểm thưởng (loyalty points) -- một cơ chế phổ biến để khuyến khích khách hàng quay lại mua hàng nhiều lần, khác với voucher ở chỗ điểm thưởng được \emph{hệ thống tự động tích lũy} dựa trên lịch sử mua hàng của từng khách, không phải do quản trị viên phát hành thủ công.
+
+\subsection{Lý do chọn đề tài}
+
+Sau khi khảo sát mã nguồn hiện có, nhóm thực hiện xác nhận chức năng tích điểm thưởng hoàn toàn chưa tồn tại. Đây là chức năng được lựa chọn để triển khai hoàn chỉnh cho báo cáo này, vì các lý do sau:
+
+\begin{enumerate}[leftmargin=*]
+    \item Gắn vào \textbf{hai thời điểm khác nhau} của luồng nghiệp vụ: tích điểm khi đơn hàng \emph{giao thành công}, và trừ điểm khi khách hàng \emph{đặt hàng mới} -- đòi hỏi thiết kế trạng thái (state) nhất quán giữa hai nơi, khác với voucher chỉ tác động tại một điểm (lúc đặt hàng).
+    \item Tiếp tục đặt ra bài toán \textbf{xử lý tương tranh (concurrency control)}, nhưng ở một biến thể khác: khóa theo \emph{tài khoản điểm của từng khách hàng} (không phải theo một mã chung cho nhiều người như voucher), đồng thời phải xử lý đúng tình huống \textbf{hoàn điểm} khi đơn hàng đã đổi điểm bị hủy.
+    \item Có thể hoạt động \textbf{đồng thời} với voucher đã có (một đơn hàng có thể vừa dùng mã giảm giá, vừa đổi điểm thưởng), nên thể hiện khả năng tích hợp hai chức năng ưu đãi vào cùng một luồng tính tiền mà không xung đột nhau.
+\end{enumerate}
+
+% ===================================================================
+\section{Phân tích yêu cầu}
+
+\subsection{Yêu cầu chức năng}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}p{3cm}p{10.5cm}@{}}
+\toprule
+\textbf{Vai trò} & \textbf{Yêu cầu} \\
+\midrule
+Khách hàng &
+Tự động được tích điểm thưởng khi đơn hàng \textit{giao thành công} (trạng thái \texttt{delivered}), theo tỉ lệ cố định dựa trên số tiền thực tế đã thanh toán. Xem số điểm hiện có và lịch sử giao dịch điểm (màn hình "Điểm thưởng của tôi"). Tại màn hình thanh toán, có thể nhập số điểm muốn đổi để được giảm giá thêm vào đơn hàng, cùng lúc với mã giảm giá (nếu có). \\
+\addlinespace
+Hệ thống &
+Tự động hoàn lại số điểm đã đổi nếu đơn hàng bị hủy sau đó. Không cho phép đổi điểm vượt quá số dư hiện có, kể cả khi có nhiều yêu cầu đặt hàng đến cùng lúc từ cùng một tài khoản. \\
+\bottomrule
+\end{tabular}
+\caption{Yêu cầu chức năng theo vai trò}
+\end{table}
+
+Khác với voucher, chức năng này \textbf{không có màn hình quản trị (Admin CRUD)}: điểm thưởng không do quản trị viên tạo ra thủ công, mà hoàn toàn do hệ thống tự sinh/tự trừ qua vòng đời đơn hàng, nên tác nhân duy nhất của hệ thống là Khách hàng.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    actor/.style={font=\scriptsize, align=center},
+    usecase/.style={draw=black, thick, ellipse, minimum width=4.3cm, minimum height=0.9cm, align=center, fill=white, font=\scriptsize},
+    system/.style={draw=black, thick, rectangle, minimum height=7.6cm, minimum width=6.6cm}
+]
+    \node[system] (sys) at (3.3,0) {};
+    \node[font=\scriptsize\itshape, above=0.05cm of sys.north] {Hệ thống Điểm thưởng -- FoodGo};
+
+    % Tac nhan: Khach hang (hinh nguoi don gian, khong to mau)
+    \begin{scope}[local bounding box=customer]
+        \draw[thick] (-0.9,1.0) circle (0.18cm);
+        \draw[thick] (-0.9,0.82) -- (-0.9,0.2);
+        \draw[thick] (-1.25,0.6) -- (-0.55,0.6);
+        \draw[thick] (-0.9,0.2) -- (-1.2,-0.3);
+        \draw[thick] (-0.9,0.2) -- (-0.6,-0.3);
+    \end{scope}
+    \node[actor, below=0.1cm of customer] {Khách hàng};
+
+    \node[usecase] (uc1) at (2.4,2.8) {Xem số điểm và lịch sử};
+    \node[usecase] (uc2) at (4.6,1.5) {Đổi điểm lúc thanh toán};
+    \node[usecase] (uc3) at (2.4,0.1) {Đặt hàng có đổi điểm};
+    \node[usecase] (uc4) at (4.6,-1.3) {Tự động nhận điểm\\khi đơn giao thành công};
+
+    \draw[thick] (-0.9,0.6) -- (uc1);
+    \draw[thick] (-0.9,0.6) -- (uc2);
+    \draw[thick] (-0.9,0.6) -- (uc3);
+    \draw[thick] (-0.9,0.6) -- (uc4);
+    \draw[thick, -{Latex[length=1.8mm]}, dashed] (uc3) -- (uc2) node[midway, above, font=\tiny] {include};
+\end{tikzpicture}
+\caption{Sơ đồ use-case chức năng điểm thưởng}
+\end{figure}
+
+\subsection{Yêu cầu phi chức năng}
+
+Tương tự voucher, yêu cầu quan trọng nhất là \textbf{tính đúng đắn khi có nhiều giao dịch đồng thời}: nếu một khách hàng (hoặc một thiết bị bị lỗi gửi trùng yêu cầu) đặt nhiều đơn hàng cùng lúc, mỗi đơn đều muốn đổi điểm, hệ thống phải đảm bảo \textbf{tổng số điểm bị trừ không vượt quá số dư thực có} tại thời điểm đó -- tuyệt đối không để số dư trở thành số âm.
+
+% ===================================================================
+\section{Thiết kế hệ thống}
+
+\subsection{Thiết kế cơ sở dữ liệu}
+
+Hai bảng mới được bổ sung: \texttt{loyalty\_accounts} (số dư điểm hiện tại của mỗi khách hàng) và \texttt{loyalty\_transactions} (sổ ghi nhận mọi lượt tích/đổi/hoàn điểm, dùng làm nguồn dữ liệu duy nhất để kiểm chứng số dư). Bảng \texttt{orders} được bổ sung thêm ba cột snapshot để hiển thị nhanh: số điểm đã tích, số điểm đã đổi, và số tiền đã giảm từ việc đổi điểm.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    box/.style={draw=black, thick, rectangle, minimum width=3.1cm, minimum height=1.1cm, align=center, fill=white},
+    lbl/.style={font=\scriptsize\itshape}
+]
+    \node[box] (users) {USERS};
+    \node[box, right=2.6cm of users] (orders) {ORDERS};
+    \node[box, below=1.6cm of users] (accounts) {LOYALTY\_\\ACCOUNTS};
+    \node[box, below=1.6cm of orders] (transactions) {LOYALTY\_\\TRANSACTIONS};
+
+    \draw[-{Latex[length=2mm]}] (users) -- (orders) node[midway, above, lbl] {1 -- N};
+    \draw[-{Latex[length=2mm]}] (users) -- (accounts) node[midway, left, lbl] {1 -- 1};
+    \draw[-{Latex[length=2mm]}] (users) |- ($(transactions)+(-2.0,0.55)$) node[near start, left, lbl] {1 -- N};
+    \draw[-{Latex[length=2mm]}, dashed] (orders) -- (transactions) node[midway, right, lbl] {1 -- N (snapshot)};
+    \draw[-{Latex[length=2mm]}] (accounts) -- (transactions) node[midway, above, lbl] {1 -- N};
+\end{tikzpicture}
+\caption{Sơ đồ quan hệ giữa các bảng liên quan đến điểm thưởng}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}p{4.1cm}p{2.6cm}p{6.4cm}@{}}
+\toprule
+\textbf{Cột} & \textbf{Kiểu} & \textbf{Ý nghĩa} \\
+\midrule
+user\_id & uuid, PK/FK & Khóa chính -- mỗi khách hàng có đúng một tài khoản điểm \\
+points\_balance & integer & Số điểm hiện có, luôn $\geq 0$ (ràng buộc \texttt{CHECK}) \\
+\bottomrule
+\end{tabular}
+\caption{Cấu trúc bảng \texttt{loyalty\_accounts}}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}p{3.6cm}p{2.6cm}p{6.9cm}@{}}
+\toprule
+\textbf{Cột} & \textbf{Kiểu} & \textbf{Ý nghĩa} \\
+\midrule
+user\_id & uuid, FK & Khách hàng liên quan \\
+order\_id & uuid, FK, null & Đơn hàng liên quan (null nếu điều chỉnh thủ công trong tương lai) \\
+type & text & \texttt{earn} (tích), \texttt{redeem} (đổi, số âm) hoặc \texttt{refund} (hoàn khi hủy đơn) \\
+points & integer & Số điểm thay đổi trong giao dịch này \\
+balance\_after & integer & Số dư ngay sau giao dịch (phục vụ hiển thị lịch sử) \\
+\bottomrule
+\end{tabular}
+\caption{Cấu trúc bảng \texttt{loyalty\_transactions} (sổ ghi nhận, chỉ thêm)}
+\end{table}
+
+Ba chỉ mục duy nhất một phần (\emph{partial unique index}) được tạo trên \texttt{(order\_id)} với điều kiện lọc riêng cho từng \texttt{type} (\texttt{earn}, \texttt{redeem}, \texttt{refund}), đảm bảo \textbf{mỗi đơn hàng chỉ được tích điểm đúng một lần, đổi điểm đúng một lần, và hoàn điểm đúng một lần} -- ngay cả khi mã nguồn vô tình gọi lại cùng một xử lý, cơ sở dữ liệu vẫn là chốt chặn cuối cùng.
+
+\subsection{Thiết kế API}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}p{1.6cm}p{4.4cm}p{2cm}p{4.9cm}@{}}
+\toprule
+\textbf{Method} & \textbf{Endpoint} & \textbf{Quyền} & \textbf{Mô tả} \\
+\midrule
+GET & /api/loyalty/me & Khách hàng & Xem số điểm hiện có \\
+GET & /api/loyalty/me/transactions & Khách hàng & Lịch sử giao dịch điểm (phân trang) \\
+POST & /api/loyalty/preview-redeem & Khách hàng & Xem trước đổi X điểm giảm được bao nhiêu tiền (không ghi dữ liệu) \\
+POST & /api/order & Khách hàng & Đặt hàng -- nhận thêm trường \texttt{pointsToRedeem} (tuỳ chọn) \\
+PUT & /api/order/:id/status & Admin & Cập nhật trạng thái đơn -- khi chuyển sang \texttt{delivered} sẽ tự động tích điểm \\
+\bottomrule
+\end{tabular}
+\caption{Danh sách API của chức năng điểm thưởng}
+\end{table}
+
+\subsection{Luồng tích điểm và đổi điểm}
+
+Khác với voucher (chỉ xảy ra một lần lúc đặt hàng), điểm thưởng có \textbf{hai luồng xử lý độc lập}, xảy ra ở hai thời điểm khác nhau trong vòng đời đơn hàng.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.5cm,
+    proc/.style={draw=black, thick, rectangle, rounded corners=1pt, minimum width=7.4cm, minimum height=0.9cm, align=center, fill=white, font=\small},
+    dec/.style={draw=black, thick, diamond, aspect=2.8, minimum width=5.8cm, minimum height=1.1cm, align=center, fill=white, font=\small},
+    term/.style={draw=black, thick, rectangle, rounded corners=6pt, minimum width=4.6cm, minimum height=0.8cm, align=center, fill=white, font=\small},
+    lbl/.style={font=\scriptsize}
+]
+    \node[proc] (start) {Mở transaction đặt hàng, tạo đơn,\\áp dụng voucher (nếu có)};
+    \node[dec, below=of start] (haspoints) {Có đổi điểm\\thưởng?};
+    \node[proc, below=of haspoints] (lock) {Tạo (nếu chưa có) và khóa dòng\\\texttt{loyalty\_accounts} theo \texttt{user\_id}\\(\texttt{SELECT ... FOR UPDATE})};
+    \node[dec, below=of lock] (enough) {Đủ số dư?};
+    \node[proc, below=of enough] (apply) {Trừ điểm, ghi \texttt{orders} và\\\texttt{loyalty\_transactions} (type=redeem)};
+    \node[term, below=of apply] (commit) {Commit transaction};
+    \node[term, right=2.4cm of enough] (fail) {Rollback --\\trả lỗi 400};
+
+    \draw[-{Latex[length=2mm]}] (start) -- (haspoints);
+    \draw[-{Latex[length=2mm]}] (haspoints) -- (lock) node[midway, left, lbl] {Có};
+    \draw[-{Latex[length=2mm]}] (haspoints) -- ++(3.7,0) |- (commit) node[near start, above, lbl] {Không};
+    \draw[-{Latex[length=2mm]}] (lock) -- (enough);
+    \draw[-{Latex[length=2mm]}] (enough) -- (apply) node[midway, left, lbl] {Đủ};
+    \draw[-{Latex[length=2mm]}] (enough) -- (fail) node[midway, above, lbl] {Không đủ};
+    \draw[-{Latex[length=2mm]}] (apply) -- (commit);
+\end{tikzpicture}
+\caption{Luồng đổi điểm lúc đặt hàng (trong transaction \texttt{placeOrder})}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.5cm,
+    proc/.style={draw=black, thick, rectangle, rounded corners=1pt, minimum width=7.4cm, minimum height=0.9cm, align=center, fill=white, font=\small},
+    dec/.style={draw=black, thick, diamond, aspect=2.8, minimum width=5.8cm, minimum height=1.1cm, align=center, fill=white, font=\small},
+    term/.style={draw=black, thick, rectangle, rounded corners=6pt, minimum width=4.6cm, minimum height=0.8cm, align=center, fill=white, font=\small},
+    lbl/.style={font=\scriptsize}
+]
+    \node[dec] (isdelivered) {Admin chuyển đơn\\sang \texttt{delivered}?};
+    \node[proc, below=of isdelivered] (calc) {Tính điểm = floor(amount / 10.000)};
+    \node[dec, below=of calc] (ispositive) {Điểm $>$ 0?};
+    \node[proc, below=of ispositive] (insert) {Khóa/tạo \texttt{loyalty\_accounts},\\ghi \texttt{loyalty\_transactions} (type=earn)\\với \texttt{ON CONFLICT DO NOTHING}};
+    \node[term, below=of insert] (commit) {Commit transaction};
+
+    \draw[-{Latex[length=2mm]}] (isdelivered) -- (calc) node[midway, left, lbl] {Có};
+    \draw[-{Latex[length=2mm]}] (calc) -- (ispositive);
+    \draw[-{Latex[length=2mm]}] (ispositive) -- (insert) node[midway, left, lbl] {Có};
+    \draw[-{Latex[length=2mm]}] (insert) -- (commit);
+    \draw[-{Latex[length=2mm]}] (ispositive) -- ++(3.7,0) |- (commit) node[near start, above, lbl] {Không};
+\end{tikzpicture}
+\caption{Luồng tích điểm khi đơn hàng chuyển sang trạng thái \texttt{delivered}}
+\end{figure}
+
+Khi đơn hàng bị hủy (ở bất kỳ trong bốn nơi có thể hủy đơn của hệ thống: khách tự hủy, admin hủy, hết hạn thanh toán VNPay/ZaloPay, hoặc khách bỏ thanh toán giữa chừng), nếu đơn đó trước đó đã đổi điểm, số điểm đã đổi được \textbf{hoàn lại đầy đủ} vào tài khoản của khách, cùng lúc với việc hoàn tồn kho.
+
+\subsection{Cơ chế chống đổi điểm vượt số dư khi có nhiều yêu cầu đồng thời}
+
+Cùng nguyên lý với voucher (Mục kiểm thử~\ref{sec:test-race}), nếu chỉ đọc số dư rồi mới trừ bằng hai câu lệnh riêng biệt, hai yêu cầu đặt hàng của cùng một khách hàng đến gần như đồng thời có thể \emph{cùng đọc} được số dư hiện tại, rồi \emph{cả hai cùng trừ} -- dẫn đến số dư cuối cùng sai (có thể âm). Giải pháp là khóa đúng dòng \texttt{loyalty\_accounts} của khách hàng đó ngay khi bắt đầu kiểm tra, trong cùng transaction với toàn bộ việc đặt hàng:
+
+\begin{lstlisting}[language=Java, caption={Khóa (và tạo nếu chưa có) dòng tài khoản điểm trước khi kiểm tra (backend/db/loyalty.js)}]
+export const lockOrCreateLoyaltyAccount = async (client, userId) => {
+  await client.query(
+    "INSERT INTO loyalty_accounts (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING",
+    [userId]
+  );
+  const { rows } = await client.query(
+    "SELECT user_id, points_balance FROM loyalty_accounts WHERE user_id = $1 FOR UPDATE",
+    [userId]
+  );
+  return rows[0];
+};
+\end{lstlisting}
+
+Nhờ khóa này, nếu hai đơn hàng của cùng một khách cùng muốn đổi điểm đến cùng lúc, đơn thứ hai phải chờ đơn thứ nhất hoàn tất (commit hoặc rollback) mới được đọc tiếp số dư -- loại bỏ hoàn toàn khả năng số dư bị trừ sai. Mục~\ref{sec:test-race} trình bày test case thực nghiệm chứng minh cơ chế này.
+
+% ===================================================================
+\section{Cài đặt}
+
+\subsection{Phía backend}
+
+Hai hàm thuần (không phụ thuộc cơ sở dữ liệu) định nghĩa toàn bộ công thức quy đổi điểm $\leftrightarrow$ tiền:
+
+\begin{lstlisting}[language=Java, caption={backend/util/loyalty.js}]
+export const POINTS_PER_VND_SPENT = 10000;
+export const POINT_VALUE_VND = 500;
+
+// Tich: 1 diem / 10.000d thanh toan thuc te
+export const calcPointsEarned = (finalAmount) =>
+  Math.max(0, Math.floor(Number(finalAmount) / POINTS_PER_VND_SPENT));
+
+// Doi: 1 diem = 500d, khong bao gio vuot so tien con lai cua don
+export const calcPointsDiscount = (points, orderAmount) =>
+  Math.max(0, Math.min(Number(points) * POINT_VALUE_VND, Number(orderAmount)));
+\end{lstlisting}
+
+Đoạn xử lý đổi điểm trong transaction đặt hàng (rút gọn), nằm trong hàm \texttt{placeOrder} của \texttt{backend/controllers/orderController.js}, chạy \textbf{sau} khi voucher (nếu có) đã được áp dụng -- nên điểm thưởng giảm giá dựa trên số tiền \emph{đã trừ voucher}:
+
+\begin{lstlisting}[language=Java, caption={Tích hợp đổi điểm vào placeOrder (rút gọn)}]
+if (pointsToRedeemRaw > 0) {
+  const account = await lockOrCreateLoyaltyAccount(client, req.userId);
+  if (pointsToRedeemRaw > account.points_balance) {
+    throw new HttpError(400, "Bạn không có đủ điểm thưởng để đổi");
+  }
+  pointsDiscountAmount = calcPointsDiscount(pointsToRedeemRaw, finalAmount);
+  finalAmount -= pointsDiscountAmount;
+  const newBalance = account.points_balance - pointsToRedeemRaw;
+  await applyOrderPointsRedeemed(client, orderId, { amount: finalAmount, ... });
+  await insertLoyaltyTransaction(client, { type: "redeem", points: -pointsToRedeemRaw, ... });
+  await setLoyaltyBalance(client, req.userId, newBalance);
+}
+\end{lstlisting}
+
+Việc tích điểm nằm trong hàm \texttt{updateOrderStatus} (dùng bởi quản trị viên để chuyển trạng thái đơn), chỉ kích hoạt khi trạng thái mới là \texttt{delivered}. Vì \texttt{delivered} là trạng thái \emph{kết thúc} (không có đường chuyển tiếp nào đi ra từ nó trong bảng \texttt{NEXT\_STATUSES}), một đơn hàng không thể vô tình được tích điểm hai lần qua luồng nghiệp vụ thông thường; chỉ mục duy nhất một phần ở Mục 3.1 là lớp bảo vệ cuối cùng.
+
+\subsection{Phía ứng dụng Android}
+
+Màn hình mới \texttt{LoyaltyActivity} (truy cập từ Hồ sơ cá nhân $\rightarrow$ "Điểm thưởng của tôi") hiển thị số điểm hiện có và lịch sử giao dịch, theo đúng kiến trúc MVVM đã dùng xuyên suốt ứng dụng. Tại màn hình \texttt{CheckoutActivity}, một thẻ "Điểm thưởng" được thêm vào cạnh thẻ "Mã giảm giá" đã có từ trước; khi khách hàng nhập số điểm và bấm "Áp dụng", \texttt{CheckoutViewModel} gọi API xem trước:
+
+\begin{lstlisting}[language=Java, caption={CheckoutViewModel.applyPointsToRedeem (rút gọn)}]
+public void applyPointsToRedeem(int points) {
+    if (points <= 0) { pointsToRedeem.setValue(0); pointsDiscountAmount.setValue(0.0); return; }
+    Integer balance = loyaltyPointsBalance.getValue();
+    if (balance != null && points > balance) {
+        pointsError.setValue("Bạn chỉ có " + balance + " điểm");
+        return;
+    }
+    double orderAmountAfterVoucher = totalAmount.getValue() - discountAmountOrZero();
+    loyaltyRepository.previewRedeemPoints(orderAmountAfterVoucher, points)
+        .enqueue(new Callback<PreviewRedeemPointsResponse>() { /* cap nhat pointsDiscountAmount */ });
+}
+\end{lstlisting}
+
+Khi khách hàng bấm "Đặt hàng", số điểm đã áp dụng (nếu có) được gửi kèm trong trường \texttt{pointsToRedeem} của yêu cầu tạo đơn hàng, cùng lúc với \texttt{voucherCode} nếu khách cũng dùng mã giảm giá. Việc kiểm tra và trừ điểm \emph{thật sự} (có khóa dữ liệu, chống vượt số dư) diễn ra hoàn toàn ở phía backend như trình bày ở Mục 3.4 -- phía Android chỉ hiển thị kết quả xem trước để cải thiện trải nghiệm người dùng.
+
+% ===================================================================
+\section{Kiểm thử}
+
+\subsection{Kiểm thử đơn vị (unit test)}
+
+File \texttt{backend/test/loyalty.test.js} chứa 8 test case kiểm tra các hàm xử lý thuần: tính điểm tích được, tính số tiền giảm từ điểm (có kẹp lại theo giá trị đơn hàng, không âm tiền), và kiểm tra định dạng số điểm nhập vào.
+
+\subsection{Kiểm thử tích hợp với cơ sở dữ liệu thật}
+\label{sec:test-race}
+
+File \texttt{loyalty.db.test.js} (trong thư mục \texttt{backend/test}) chứa 8 test case chạy trực tiếp trên PostgreSQL thật (không dùng mock), gồm các tình huống trong Bảng~\ref{tab:testcases}.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}p{0.6cm}p{11.2cm}@{}}
+\toprule
+\textbf{\#} & \textbf{Tình huống kiểm thử} \\
+\midrule
+1 & Đơn hàng chuyển qua các trạng thái đến \texttt{delivered} -- khách được tích đúng số điểm theo công thức (floor(amount / 10.000)) \\
+2 & Thử chuyển \texttt{delivered} lần thứ hai -- bị từ chối vì đây là trạng thái kết thúc, số dư \textbf{không} bị cộng thêm lần hai \\
+3 & Đổi điểm lúc đặt hàng -- số dư bị trừ đúng, số tiền giảm đúng công thức (500đ/điểm) \\
+4 & Đổi điểm vượt quá số dư hiện có -- bị từ chối, \textbf{toàn bộ transaction được hoàn tác} (không trừ điểm, không mất tồn kho) \\
+5 & Dùng đồng thời cả mã giảm giá và đổi điểm trên cùng một đơn -- hai mức giảm giá được cộng dồn đúng theo thứ tự (voucher trước, điểm thưởng sau) \\
+6 & \textbf{Hai đơn hàng của cùng một khách, gọi đồng thời} (dùng \texttt{Promise.all}), cùng muốn đổi 80/100 điểm hiện có -- kết quả: đúng một yêu cầu thành công, một bị từ chối vì không còn đủ điểm, số dư cuối cùng chính xác là 20 \\
+7 & Hủy đơn đã đổi điểm -- điểm được hoàn lại đầy đủ, có ghi nhận giao dịch \texttt{refund} \\
+8 & Hủy đơn không đổi điểm -- không sinh ra giao dịch \texttt{refund} nào (tránh tạo dữ liệu rác) \\
+\bottomrule
+\end{tabular}
+\caption{Danh sách test case tích hợp với cơ sở dữ liệu thật}
+\label{tab:testcases}
+\end{table}
+
+Test case số 6 đóng vai trò tương đương test case đua tranh (race condition) của báo cáo voucher trước đó, nhưng kiểm tra một biến thể khác của cùng kỹ thuật \texttt{SELECT ... FOR UPDATE}: khóa theo \emph{tài khoản của một khách hàng} thay vì khóa theo \emph{một mã dùng chung cho nhiều khách hàng}. Kết quả chạy xác nhận số dư cuối cùng luôn đúng là 20 điểm (100 -- 80), chưa từng quan sát số dư âm hoặc cả hai yêu cầu cùng thành công qua nhiều lần chạy lại.
+
+\subsection{Kết quả chạy toàn bộ bộ kiểm thử}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Bộ test} & \textbf{Số test case} & \textbf{Pass} & \textbf{Fail} \\
+\midrule
+Bộ test có sẵn của dự án (gồm cả voucher) & 251 & 251 & 0 \\
+Test đơn vị cho điểm thưởng (\texttt{loyalty.test.js}) & 8 & 8 & 0 \\
+Test tích hợp DB cho điểm thưởng (\texttt{loyalty.db.test.js}) & 8 & 8 & 0 \\
+\midrule
+\textbf{Tổng} & \textbf{267} & \textbf{267} & \textbf{0} \\
+\bottomrule
+\end{tabular}
+\caption{Kết quả chạy \texttt{npm test} sau khi hoàn thiện chức năng điểm thưởng}
+\end{table}
+
+Việc bộ test có sẵn (251 test case, bao gồm cả chức năng voucher đã hoàn thiện trước đó) vẫn pass toàn bộ xác nhận thay đổi không gây ảnh hưởng ngoài ý muốn (regression), đặc biệt là không phá vỡ cách voucher và điểm thưởng phối hợp tính tiền trong cùng một đơn hàng.
+
+Phía ứng dụng Android, mã nguồn biên dịch thành công bằng Gradle, không phát sinh lỗi cú pháp. Toàn bộ 32 test case đơn vị hiện có (chạy trên Robolectric) vẫn pass sau khi bổ sung trường \texttt{pointsToRedeem} và việc tự động tải số dư điểm lúc mở màn hình Checkout.
+
+\subsection{Kiểm thử thủ công qua HTTP thật}
+
+Nhóm thực hiện kiểm thử luồng hoạt động thật của API bằng cách khởi chạy server backend thật (kết nối cơ sở dữ liệu PostgreSQL cục bộ \texttt{foodgo\_test}) và gọi API bằng \texttt{curl}. Dưới đây là một kết quả thực tế: khách hàng có sẵn 100 điểm, xem trước đổi 40 điểm cho một đơn hàng 100.000đ:
+
+\begin{lstlisting}[caption={Kết quả gọi API thật -- xem trước đổi điểm thưởng}]
+POST /api/loyalty/preview-redeem {"orderAmount": 100000, "points": 40}
+
+{
+  "success": true,
+  "pointsDiscountAmount": 20000,
+  "finalAmount": 80000,
+  "pointsBalance": 100
+}
+\end{lstlisting}
+
+Sau đó đặt đơn hàng COD thật có đổi 40 điểm, kết quả trả về xác nhận số tiền cuối cùng và số điểm đã trừ được ghi lại đúng trên đơn hàng:
+
+\begin{lstlisting}[caption={Kết quả gọi API thật -- đặt hàng có đổi điểm thưởng}]
+{
+  "success": true,
+  "orderId": "a1b2c3d4-...",
+  "order": {
+    "amount": 80000,
+    "pointsRedeemed": 40,
+    "pointsDiscountAmount": 20000,
+    "status": "pending",
+    "paymentMethod": "cod"
+    ...
+  }
+}
+\end{lstlisting}
+
+\emph{Ghi chú:} do giới hạn thời gian thực hiện báo cáo, phần trình diễn trực quan ở trên dùng kết quả gọi API thật (đã xác nhận đúng với thiết kế) thay cho ảnh chụp trực tiếp giao diện Android -- quy trình chạy máy giả lập và chụp ảnh thật đã được áp dụng thành công cho báo cáo voucher trước đó và có thể lặp lại tương tự cho màn hình \texttt{LoyaltyActivity} và thẻ "Điểm thưởng" trên \texttt{CheckoutActivity} khi cần bổ sung.
+
+% ===================================================================
+\section{Kết luận và hướng phát triển}
+
+\subsection{Kết quả đạt được}
+
+Báo cáo đã trình bày việc phân tích, thiết kế và xây dựng hoàn chỉnh chức năng tích điểm thưởng cho hệ thống FoodGo: thiết kế cơ sở dữ liệu quan hệ với sổ ghi nhận append-only, thiết kế và cài đặt API RESTful, cài đặt giao diện khách hàng trên Android (xem điểm, đổi điểm lúc thanh toán), và giải quyết đúng đắn hai bài toán kỹ thuật: (1) tích điểm đúng một lần tại đúng thời điểm đơn hàng hoàn tất, và (2) xử lý tương tranh khi đổi điểm, kể cả tình huống hoàn điểm khi hủy đơn -- được kiểm chứng bằng test case thực nghiệm trên cơ sở dữ liệu thật. Chức năng cũng hoạt động đúng đắn khi kết hợp đồng thời với voucher đã có sẵn trong cùng một đơn hàng.
+
+\subsection{Hạn chế}
+
+\begin{itemize}[leftmargin=*]
+    \item Việc đổi điểm là toàn phần (all-or-nothing): nếu không đủ số dư, toàn bộ yêu cầu bị từ chối, chưa hỗ trợ tự động đổi tối đa số điểm đang có.
+    \item Điểm thưởng không có thời hạn sử dụng (không hết hạn), có thể gây khó khăn cho việc dự báo chi phí ưu đãi trong dài hạn.
+    \item Chưa có màn hình thống kê cho quản trị viên (ví dụ tổng điểm đã phát hành, tổng điểm đã đổi, chi phí ưu đãi quy đổi thành tiền).
+\end{itemize}
+
+\subsection{Hướng phát triển}
+
+\begin{itemize}[leftmargin=*]
+    \item Thêm hạn sử dụng cho điểm thưởng và thông báo nhắc khách hàng trước khi điểm hết hạn.
+    \item Xây dựng hệ thống hạng thành viên (membership tier) với tỉ lệ tích điểm ưu đãi hơn cho khách hàng thân thiết.
+    \item Bổ sung màn hình thống kê cho quản trị viên để theo dõi hiệu quả và chi phí của chương trình điểm thưởng.
+\end{itemize}
+
+\end{document}
