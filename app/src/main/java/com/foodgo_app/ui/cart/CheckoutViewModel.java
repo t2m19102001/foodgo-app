@@ -16,6 +16,7 @@ import com.foodgo_app.model.OrderItem;
 import com.foodgo_app.model.SavedAddress;
 import com.foodgo_app.model.response.AddressListResponse;
 import com.foodgo_app.model.response.OrderDetailResponse;
+import com.foodgo_app.model.response.PaymentMethodsResponse;
 import com.foodgo_app.model.response.PlaceOrderRequest;
 import com.foodgo_app.model.response.LoyaltyAccountResponse;
 import com.foodgo_app.model.response.PreviewRedeemPointsResponse;
@@ -88,6 +89,10 @@ public class CheckoutViewModel extends AndroidViewModel {
     // refreshShippingPreview) - gia tri CHINH THUC do server tinh luc dat hang
     private final MutableLiveData<Double> shippingFee = new MutableLiveData<>(0.0);
     private final MutableLiveData<Double> shipDistanceKm = new MutableLiveData<>(null);
+    // Cong thanh toan online server dang cho dung. Mac dinh RONG: chua hoi duoc
+    // server thi chi hien COD, tranh de khach chon mot cong khong chay.
+    private final MutableLiveData<List<PaymentMethodsResponse.Method>> paymentMethods =
+            new MutableLiveData<>(new ArrayList<>());
     private Double restaurantLat;
     private Double restaurantLng;
 
@@ -129,6 +134,7 @@ public class CheckoutViewModel extends AndroidViewModel {
         loadAddresses();
         loadLoyaltyBalance();
         loadRestaurantLocation();
+        loadPaymentMethods();
     }
 
     private static String pendingKeyFor(Context context) {
@@ -171,6 +177,25 @@ public class CheckoutViewModel extends AndroidViewModel {
     public LiveData<Double> getShippingFee() { return shippingFee; }
     public LiveData<Double> getShipDistanceKm() { return shipDistanceKm; }
 
+    public LiveData<List<PaymentMethodsResponse.Method>> getPaymentMethods() { return paymentMethods; }
+
+    private void loadPaymentMethods() {
+        orderRepository.getPaymentMethods().enqueue(new Callback<PaymentMethodsResponse>() {
+            @Override
+            public void onResponse(@NonNull Call<PaymentMethodsResponse> call, @NonNull Response<PaymentMethodsResponse> response) {
+                PaymentMethodsResponse body = response.body();
+                if (response.isSuccessful() && body != null && body.isSuccess() && body.getMethods() != null) {
+                    paymentMethods.setValue(body.getMethods());
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<PaymentMethodsResponse> call, @NonNull Throwable t) {
+                // Giu mac dinh: khach van dat COD duoc
+            }
+        });
+    }
+
     // Public (khong can dang nhap) - loi o day khong chan dat hang, chi la
     // khong preview duoc phi ship truoc (server van tinh dung khi dat hang that)
     private void loadRestaurantLocation() {
@@ -206,6 +231,7 @@ public class CheckoutViewModel extends AndroidViewModel {
         ShippingFeeCalculator.Result result = ShippingFeeCalculator.calc(distanceKm);
         shippingFee.setValue((double) result.shippingFee);
         shipDistanceKm.setValue(result.distanceKm);
+        refreshPointsPreviewIfNeeded();
     }
 
     private void loadLoyaltyBalance() {
@@ -242,14 +268,17 @@ public class CheckoutViewModel extends AndroidViewModel {
             return;
         }
         Double total = totalAmount.getValue();
-        double orderAmountAfterVoucher = (total != null ? total : 0) - discountAmountOrZero();
-        loyaltyRepository.previewRedeemPoints(Math.max(orderAmountAfterVoucher, 0), points)
+        Double shipping = shippingFee.getValue();
+        // Gom ca phi ship, giong co so tinh diem trong placeOrder o server
+        double orderAmount = Math.max((total != null ? total : 0) - discountAmountOrZero(), 0)
+                + (shipping != null ? shipping : 0);
+        loyaltyRepository.previewRedeemPoints(orderAmount, points)
                 .enqueue(new Callback<PreviewRedeemPointsResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<PreviewRedeemPointsResponse> call, @NonNull Response<PreviewRedeemPointsResponse> response) {
                         PreviewRedeemPointsResponse body = response.body();
                         if (response.isSuccessful() && body != null && body.isSuccess()) {
-                            pointsToRedeem.setValue(points);
+                            pointsToRedeem.setValue(body.getPointsToRedeem());
                             pointsDiscountAmount.setValue(body.getPointsDiscountAmount());
                             pointsError.setValue(null);
                         } else {
@@ -315,8 +344,8 @@ public class CheckoutViewModel extends AndroidViewModel {
         });
     }
 
-    // Co so de tinh giam gia tu diem la so tien SAU voucher - doi lai voucher
-    // thi phai tinh lai preview diem (neu khach da doi diem truoc do).
+    // Co so de tinh giam gia tu diem la so tien SAU voucher + phi ship - doi
+    // voucher hoac dia chi thi phai tinh lai preview diem (neu khach da doi diem truoc do).
     private void refreshPointsPreviewIfNeeded() {
         Integer points = pointsToRedeem.getValue();
         if (points != null && points > 0) applyPointsToRedeem(points);

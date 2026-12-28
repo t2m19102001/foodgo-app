@@ -21,11 +21,14 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.foodgo_app.R;
 import com.foodgo_app.adapter.CartSummaryAdapter;
 import com.foodgo_app.model.SavedAddress;
+import com.foodgo_app.model.response.PaymentMethodsResponse;
 import com.foodgo_app.ui.address.AddEditAddressActivity;
 import com.foodgo_app.ui.address.AddressListActivity;
 import com.foodgo_app.ui.order.OrderTrackingActivity;
 import com.foodgo_app.ui.payment.PaymentQrActivity;
 import com.foodgo_app.util.CurrencyUtils;
+
+import java.util.List;
 
 public class CheckoutActivity extends AppCompatActivity {
 
@@ -213,7 +216,28 @@ public class CheckoutActivity extends AppCompatActivity {
         return "cod";
     }
 
+    // Hien card neu server cho dung cong nay; cong thu nghiem phai noi ro voi khach
+    private void bindOnlineMethod(List<PaymentMethodsResponse.Method> methods, String id,
+                                  View card, RadioButton radio, TextView caption) {
+        PaymentMethodsResponse.Method found = null;
+        for (PaymentMethodsResponse.Method method : methods) {
+            if (id.equals(method.getId())) found = method;
+        }
+        card.setVisibility(found != null ? View.VISIBLE : View.GONE);
+        if (found == null && radio.isChecked()) selectPaymentMethod("cod");
+        if (found != null && found.isSandbox()) {
+            caption.setText("Môi trường thử nghiệm, không trừ tiền thật");
+        }
+    }
+
     private void observeViewModel() {
+        viewModel.getPaymentMethods().observe(this, methods -> {
+            bindOnlineMethod(methods, "vnpay", cardPaymentVnpay, radioPaymentVnpay,
+                    findViewById(R.id.text_payment_vnpay_caption));
+            bindOnlineMethod(methods, "zalopay", cardPaymentZalopay, radioPaymentZalopay,
+                    findViewById(R.id.text_payment_zalopay_caption));
+        });
+
         viewModel.getCartItems().observe(this, summaryAdapter::setItems);
 
         viewModel.getTotalAmount().observe(this, total -> {
@@ -276,6 +300,8 @@ public class CheckoutActivity extends AppCompatActivity {
                 textPointsResult.setText("Áp dụng " + points + " điểm thành công");
                 textPointsResult.setTextColor(getColor(R.color.colorPrimary));
                 textPointsResult.setVisibility(View.VISIBLE);
+            } else {
+                textPointsResult.setVisibility(View.GONE);
             }
         });
 

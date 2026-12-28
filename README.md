@@ -7,13 +7,15 @@
 | App | Java, MVVM (Activity/Fragment → ViewModel → Repository → Retrofit), minSdk 24 |
 | Backend | Node.js + Express + PostgreSQL (driver `pg`, SQL thuần, không ORM) |
 | Xác thực | JWT 7 ngày, mật khẩu băm bcrypt, phân quyền user/admin |
-| Thanh toán | COD và VNPay (sandbox) |
+| Thanh toán | COD chạy được. VNPay đã trả thử thành công trên sandbox, kể cả trên server thật; ZaloPay chưa có khóa ([kiểm chứng](docs/kiem-chung-thanh-toan.md)) |
+| AI | Trợ lý và tìm kiếm dùng LLM qua Groq ([khai báo và số đo](docs/khai-bao-ai.md)) |
+| Thực nghiệm người dùng | Có bộ công cụ, **chưa có số liệu** ([hướng dẫn](docs/thuc-nghiem/README.md)) |
 
 ---
 
 ## 1. Tính năng
 
-**Khách hàng:** đăng ký/đăng nhập (tự đăng nhập lại bằng token đã lưu) · trang chủ có tìm kiếm, lọc danh mục, món hết hàng bị làm mờ · chi tiết món kèm đánh giá · giỏ hàng lưu trên máy · sổ địa chỉ (có địa chỉ mặc định) · đặt hàng COD/VNPay · lịch sử đơn (phân trang, lọc trạng thái) · hủy đơn kèm lý do · hủy thanh toán VNPay đang chờ để đổi phương thức · theo dõi đơn 4 bước tự cập nhật mỗi 5 giây · đánh giá món đã nhận · thông báo kèm badge số chưa đọc · sửa hồ sơ, đổi mật khẩu · xóa tài khoản · xem Chính sách quyền riêng tư.
+**Khách hàng:** đăng ký/đăng nhập (tự đăng nhập lại bằng token đã lưu) · trang chủ có tìm kiếm, lọc danh mục, món hết hàng bị làm mờ · chi tiết món kèm đánh giá · giỏ hàng lưu trên máy · sổ địa chỉ (có địa chỉ mặc định) · đặt hàng COD (VNPay/ZaloPay chỉ hiện khi server bật) · mã giảm giá · điểm thưởng · phí giao theo khoảng cách · trợ lý AI · lịch sử đơn (phân trang, lọc trạng thái) · hủy đơn kèm lý do · hủy thanh toán VNPay đang chờ để đổi phương thức · theo dõi đơn 4 bước tự cập nhật mỗi 5 giây · đánh giá món đã nhận · thông báo kèm badge số chưa đọc · sửa hồ sơ, đổi mật khẩu · xóa tài khoản · xem Chính sách quyền riêng tư.
 
 **Quản trị viên** (`isAdmin = true`, mục QUẢN TRỊ trong trang Tài khoản): quản lý đơn hàng (lọc trạng thái, chuyển trạng thái theo đúng luồng, mỗi lần đổi đều sinh thông báo cho khách) · quản lý món ăn (CRUD kèm ảnh, bật/tắt hết hàng) · quản lý danh mục (không xóa/đổi tên danh mục đang có món) · thống kê doanh thu (tổng, theo trạng thái, 7 ngày gần nhất).
 
@@ -29,12 +31,12 @@
 cd backend
 npm install
 cp .env.example .env     # rồi điền giá trị
-npm run migrate          # tạo 11 bảng + 1 view (chạy lại để nhận migration mới)
+npm run migrate          # tạo bảng (chạy lại để nhận migration mới)
 npm run seed             # 5 danh mục, 9 món, trỏ vào ảnh demo có sẵn
 npm run dev              # hoặc npm start
 ```
 
-`.env` cần: `PORT`, `DATABASE_URL`, `JWT_SECRET`, `NODE_ENV`, `CORS_ORIGINS`, và nhóm `VNPAY_*` nếu dùng VNPay (`VNPAY_PAYMENT_TTL_MINUTES`, `VNPAY_EXPIRY_GRACE_MINUTES` tùy chọn, mặc định 15 + 15 phút) (đăng ký sandbox tại https://sandbox.vnpayment.vn/devreg/). Để `PGSSL` trống với Postgres có TLS (Neon, Supabase); đặt `PGSSL=disable` với Postgres local không TLS.
+`.env` cần: `PORT`, `DATABASE_URL`, `JWT_SECRET`, `NODE_ENV`, `CORS_ORIGINS`, và nhóm `VNPAY_*` nếu dùng VNPay (`VNPAY_PAYMENT_TTL_MINUTES`, `VNPAY_EXPIRY_GRACE_MINUTES` tùy chọn, mặc định 15 + 15 phút) (đăng ký sandbox tại https://sandbox.vnpayment.vn/devreg/). `PAYMENT_METHODS` (ví dụ `cod,vnpay`) giới hạn cổng khách được chọn; để trống thì bật mọi cổng đủ khóa. Danh sách biến đầy đủ nằm trong `backend/.env.example`. Để `PGSSL` trống với Postgres có TLS (Neon, Supabase); đặt `PGSSL=disable` với Postgres local không TLS.
 
 `npm run migrate` chạy các file SQL trong `backend/migrations/` theo thứ tự tên, mỗi file đúng một lần (ghi lại trong bảng `schema_migrations`), nên gọi lại bao nhiêu lần cũng được.
 
@@ -94,7 +96,8 @@ Import `docs/foodgo.postman_collection.json` vào Postman để bấm thử ngay
 | | `POST /api/food` · `PUT /:id` · `DELETE /:id` | A | Multipart; khi sửa, mọi field đều optional kể cả `isAvailable` và `stock` |
 | Category | `GET /api/category` | P | Phân trang tùy chọn như `/api/food` |
 | | `POST /api/category` · `PUT /:id` · `DELETE /:id` | A | **Đổi tên danh mục đang có món hoạt động bình thường** (khóa ngoại `ON UPDATE CASCADE`). Vẫn chặn **xóa** danh mục đang có món, do chính DB chặn (`ON DELETE RESTRICT`) |
-| Order | `POST /api/order` | U | Gửi kèm `clientRequestId` (UUID); gửi lại cùng mã trả về đúng đơn cũ. Server tự tra giá từ DB, số tiền client gửi lên bị bỏ qua |
+| Order | `GET /api/order/payment-methods` | P | Phương thức đang dùng được, kèm cờ `sandbox` |
+| | `POST /api/order` | U | Gửi kèm `clientRequestId` (UUID); gửi lại cùng mã trả về đúng đơn cũ. Server tự tra giá từ DB, số tiền client gửi lên bị bỏ qua |
 | | `GET /api/order/request/:clientRequestId` | U | Dò lại đơn sau khi mất mạng/timeout: `404` chưa có đơn · `200 {orderId, order}` · `200 {paymentPending, paymentStatus, payUrl?}` đơn VNPay đang chờ (không lộ orderId) · `410` phiên VNPay hết hạn/đã hủy |
 | | `POST /api/order/request/:clientRequestId/abandon` | U | Bỏ thanh toán VNPay đang chờ để đổi phương thức: hủy đơn, hoàn kho. `409` kèm đơn nếu đơn đã tồn tại thật |
 | | `GET /api/order/my?page=&limit=&status=` · `GET /:id` · `PUT /:id/cancel` | U | Chỉ thấy/hủy đơn của mình; hủy được khi đơn `pending` hoặc `confirmed` **và chưa thanh toán** (đơn đã trả tiền trả `409`, phải hoàn tiền trước). Hủy đơn hoàn lại tồn kho |
@@ -119,32 +122,38 @@ Import `docs/foodgo.postman_collection.json` vào Postman để bấm thử ngay
 ## 4. Kiểm thử
 
 ```bash
-# 13 test thuần (không cần database) — luôn chạy được
+# 109 test không cần database — luôn chạy được
 cd backend && npm test
 
-# 111 test, trong đó 98 test chạy trên PostgreSQL thật
+# 294 test, trong đó 185 test chạy trên PostgreSQL thật
 cd backend && createdb foodgo_test
 cd backend && TEST_DATABASE_URL=postgres://localhost/foodgo_test npm test
 
-bash gradlew :app:testDebugUnitTest # 18 unit test JVM (JUnit 4 + Robolectric)
+bash gradlew :app:testDebugUnitTest # 36 unit test JVM (JUnit 4 + Robolectric)
 
-# Smoke test end-to-end: 92 kiểm tra gọi API thật (cần server đang chạy)
+# Smoke test end-to-end: 100 kiểm tra gọi API thật (cần server đang chạy).
+# IPN VNPay trong này do script TỰ KÝ, không phải giao dịch qua cổng
 cd backend && npm start             # terminal 1 — khởi động lại để reset bộ đếm rate limit
 cd backend && npm run test:e2e      # terminal 2
 
 # 11 kiểm chứng schema trên DB thật (tồn kho, transaction, ledger, tìm kiếm)
 cd backend && npm run verify:db
+
+# Cổng thanh toán nào dùng được, số lượt gọi AI, chất lượng trả lời của AI
+cd backend && npm run check:payments
+cd backend && npm run ai:report
+cd backend && npm run ai:eval         # tốn hạn mức Groq dùng chung với server thật
 ```
 
 **Vì sao test chạy trên database thật thay vì mock.** Controller giờ là SQL thuần, nên mock DB chỉ chứng minh được "ta gọi đúng chuỗi ta đã viết" — không chứng minh được chuỗi SQL đó đúng. Trong chính lần chuyển đổi này, một bug `FOR UPDATE is not allowed with aggregate functions` đã lọt qua mọi suy luận và chỉ bị bắt khi chạy trên Postgres thật; mọi test mock sẽ pass trong khi API trả `500`. Chạy trên DB thật bắt được cả cú pháp SQL, `CHECK` constraint, index và hành vi transaction.
 
-Không có `TEST_DATABASE_URL` thì 98 test DB được **skip** kèm thông báo chỉ cách chạy, 12 test thuần vẫn chạy. `TEST_DATABASE_URL` bắt buộc trỏ vào `localhost` hoặc DB có tên chứa `_test`, nếu không nó dừng ngay — vì mỗi test `TRUNCATE` toàn bộ bảng.
+Không có `TEST_DATABASE_URL` thì 185 test DB được **skip** kèm thông báo chỉ cách chạy, 109 test còn lại vẫn chạy. `TEST_DATABASE_URL` bắt buộc trỏ vào `localhost` hoặc DB có tên chứa `_test`, nếu không nó dừng ngay — vì mỗi test `TRUNCATE` toàn bộ bảng.
 
 > `npm run test:e2e` ghi dữ liệu thật vào `DATABASE_URL` rồi **xóa sạch ở cuối**, kể cả ảnh đã upload (mọi bản ghi đều có tiền tố `e2e-`/`E2E `). Nó tự cấp quyền admin cho tài khoản test, nên từ chối chạy nếu `DATABASE_URL` không trỏ `localhost`/`_test` — muốn chạy thật thì thêm `E2E_CONFIRM=1`.
 
 Smoke test đi qua: health + security headers + CORS · đăng ký/đăng nhập/phân quyền · hồ sơ và upload ảnh · CRUD danh mục/món ăn kèm các ràng buộc (gồm **đổi tên danh mục đang có món và món vẫn thuộc đúng danh mục**) · sổ địa chỉ · đặt hàng (gồm 3 request đồng thời cùng một `clientRequestId` chỉ tạo 1 đơn) · thông báo · toàn bộ luồng VNPay · đánh giá · chuyển trạng thái đơn · hủy đơn · thống kê · **IDOR: đơn của khách khác trả `403`, và người lạ không hủy được đơn** · đổi mật khẩu làm token cũ hết hiệu lực · rate limit trả `429` kèm `Retry-After`.
 
-Test backend bao phủ, theo nhóm:
+Một số nhóm test backend chính:
 
 | File | Nội dung |
 |---|---|
@@ -159,7 +168,7 @@ Test backend bao phủ, theo nhóm:
 | `reviewNotification.db.test.js` | chỉ đánh giá được món đã nhận, và kiểm tra khóa theo đúng người + đúng món · xóa món thì review bị xóa theo · mọi truy vấn thông báo khóa theo `user_id` |
 | `address.db.test.js` | **3 request thêm địa chỉ đầu tiên song song chỉ tạo 1 mặc định** · luôn còn đúng 1 mặc định · xóa mặc định thì tự promote địa chỉ khác |
 
-Phía Android (18 test): `OrderStatusHelper`, `ApiErrorUtils`, `DateUtils`, `ImageUrlHelper`, `PaymentStatusHelper` và `CartRepository` (gộp số lượng, trừ đúng phần đã đặt, giỏ hàng tách riêng theo tài khoản).
+Phía Android (35 test), gồm: `OrderStatusHelper`, `ApiErrorUtils`, `DateUtils`, `ImageUrlHelper`, `PaymentStatusHelper` và `CartRepository` (gộp số lượng, trừ đúng phần đã đặt, giỏ hàng tách riêng theo tài khoản).
 
 ---
 
@@ -201,6 +210,7 @@ Những điểm dưới đây là lựa chọn có ý thức ở quy mô hiện 
 - **Theo dõi đơn bằng polling 5 giây** thay vì WebSocket/FCM: không phụ thuộc hạ tầng ngoài, đủ cho thời gian theo dõi ngắn; đánh đổi là tốn request khi nhiều người theo dõi cùng lúc.
 - **Ảnh lưu trên đĩa server** (`backend/uploads/`) thay vì S3/Cloudinary: đủ cho một instance, nhưng chặn chạy nhiều instance và chưa có sao lưu.
 - **Chưa có đường hoàn tiền tự động.** Đơn cần hoàn được đánh dấu `refund_required` và liệt kê bởi `npm run reconcile`, nhưng `paymentStatus = refunded` vẫn phải do admin đặt bằng SQL sau khi hoàn qua cổng VNPay; chưa gọi API hoàn tiền của VNPay.
-- **Chưa có Docker, lint, đẩy tự động lên Play Console:** CI chạy test và build; upload `.aab` lên Play Console vẫn làm tay.
-- **Chưa có shipper, phí giao hàng, khuyến mãi, bản đồ.** Trạng thái `shipped` do admin bấm tay và chưa gán được cho ai.
+- **Chưa có lint, đẩy tự động lên Play Console, triển khai tự động:** CI chạy test và build; đưa bản mới lên server (Docker Compose + Caddy trên EC2) và Play Console vẫn làm tay.
+- **VNPay chạy ở môi trường sandbox** (tiền thử), đã kiểm chứng trên server thật kể cả IPN do VNPay gọi; chưa có hợp đồng để nhận tiền thật. ZaloPay chưa có khóa.
+- **Trợ lý AI dùng gói Groq miễn phí,** 100 lượt gọi/ngày cho cả hệ thống.
 - **`npm audit` cảnh báo ở `nodemon`** (`chokidar` → `braces`): chỉ là devDependency, không nằm trong code chạy thật; `npm audit fix --force` sẽ hạ `nodemon` về bản 1.x nên không đáng đổi.

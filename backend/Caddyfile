@@ -1,0 +1,6 @@
+# HTTPS tu dong (Let's Encrypt) + reverse proxy vao backend.
+# Can mo cong 80 va 443 o Security Group. Doi ten mien: sua FOODGO_DOMAIN trong .env
+{$FOODGO_DOMAIN} {
+	encode gzip
+	reverse_proxy backend:5000
+}

@@ -87,6 +87,24 @@ test("callOpenAi nem OpenAiError khi response khong ok (HTTP loi)", async () => 
   await assert.rejects(() => callOpenAi({ messages: [] }), OpenAiError);
 });
 
+test("callOpenAi hoi lai dung MOT lan khi model sinh tool call sai schema", async () => {
+  process.env.OPENAI_API_KEY = "test-key";
+  process.env.OPENAI_MODEL = "gpt-test-model";
+  let calls = 0;
+  const invalid = () => jsonResponse({ error: { code: "tool_use_failed" } }, false, 400);
+  global.fetch = async () => {
+    calls += 1;
+    return calls === 1 ? invalid() : jsonResponse({ choices: [{ message: { content: "ok" } }] });
+  };
+  assert.equal(extractText(await callOpenAi({ messages: [] })), "ok");
+  assert.equal(calls, 2);
+
+  calls = 0;
+  global.fetch = async () => { calls += 1; return invalid(); };
+  await assert.rejects(() => callOpenAi({ messages: [] }), OpenAiError);
+  assert.equal(calls, 2, "khong duoc lap vo han");
+});
+
 test("extractToolCalls doc dung mang tool_calls, co the nhieu hon 1", () => {
   const response = {
     choices: [{ message: { tool_calls: [

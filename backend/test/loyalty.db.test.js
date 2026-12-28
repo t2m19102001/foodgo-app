@@ -10,6 +10,7 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || "secret-chi-dung-trong-test-0
 
 const skip = hasDb ? false : dbMissingReason;
 let order;
+let loyaltyController;
 let db;
 
 before(async () => {
@@ -17,6 +18,7 @@ before(async () => {
   db = await getDb();
   await migrate();
   order = await import("../controllers/orderController.js");
+  loyaltyController = await import("../controllers/loyaltyController.js");
 });
 beforeEach(async () => { if (hasDb) await resetDb(); });
 after(async () => { if (hasDb) await closeDb(); });
@@ -197,4 +199,41 @@ test("don khong doi diem bi huy thi khong sinh giao dich refund", { skip }, asyn
 
   assert.equal(await countRows("loyalty_transactions"), 0);
   assert.equal(await countRows("loyalty_accounts"), 0, "khong tao tai khoan rong khong can thiet");
+});
+
+test("doi du diem: chi tru so diem can de don ve 0d, preview bao dung so do, huy don hoan du", { skip }, async () => {
+  const userId = await makeUser();
+  await makeLoyaltyAccount(userId, 1000);
+  const foodId = await makeFood(await makeCategory(), { price: 50000 });
+
+  const preview = makeResponse();
+  await loyaltyController.previewRedeemPoints({ userId, body: { orderAmount: 50000, points: 1000 } }, preview);
+  assert.equal(preview.body.pointsToRedeem, 100); // 50000 / 500
+  assert.equal(preview.body.pointsDiscountAmount, 50000);
+
+  const placed = makeResponse();
+  await order.placeOrder(placeReq(userId, foodId, { pointsToRedeem: 1000 }), placed);
+  assert.equal(placed.statusCode, 201);
+  const row = await findOrder(placed.body.orderId);
+  assert.equal(row.points_redeemed, 100);
+  assert.equal(row.points_discount_amount, 50000);
+  assert.equal(row.amount, 0);
+  assert.equal(await findBalance(userId), 900);
+
+  const cancelled = makeResponse();
+  await order.cancelOrder(cancelReq(userId, placed.body.orderId), cancelled);
+  assert.equal(await findBalance(userId), 1000);
+});
+
+test("don da 0d nho voucher thi khong tru diem nao", { skip }, async () => {
+  const userId = await makeUser();
+  await makeLoyaltyAccount(userId, 100);
+  await makeVoucher({ code: "FREE", discountType: "percent", discountValue: 100 });
+  const foodId = await makeFood(await makeCategory(), { price: 50000 });
+
+  const placed = makeResponse();
+  await order.placeOrder(placeReq(userId, foodId, { voucherCode: "FREE", pointsToRedeem: 100 }), placed);
+  assert.equal(placed.statusCode, 201);
+  assert.equal(await findBalance(userId), 100);
+  assert.equal(await countRows("loyalty_transactions"), 0);
 });

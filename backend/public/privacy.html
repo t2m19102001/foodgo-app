@@ -22,7 +22,7 @@
     ra soat (Nghi dinh 13/2023/ND-CP ve bao ve du lieu ca nhan).
   -->
   <h1>Chính sách quyền riêng tư</h1>
-  <p class="meta">Ứng dụng FoodGo · Cập nhật lần cuối: [NGÀY CẬP NHẬT]</p>
+  <p class="meta">Ứng dụng FoodGo · Cập nhật lần cuối: 28/12/2026</p>
 
   <p>Chính sách này giải thích FoodGo thu thập dữ liệu nào, dùng để làm gì, chia sẻ với ai và bạn có quyền gì với dữ liệu của mình. Đơn vị chịu trách nhiệm xử lý dữ liệu là <strong>[TÊN ĐƠN VỊ VẬN HÀNH]</strong>, liên hệ: <strong>[EMAIL HỖ TRỢ]</strong>.</p>
 
@@ -31,27 +31,34 @@
     <tr><th>Loại dữ liệu</th><th>Ví dụ</th><th>Mục đích</th></tr>
     <tr><td>Thông tin tài khoản</td><td>Họ tên, email, số điện thoại, mật khẩu (chỉ lưu dạng băm), ảnh đại diện</td><td>Đăng nhập, liên hệ khi giao hàng</td></tr>
     <tr><td>Địa chỉ giao hàng</td><td>Tên người nhận, số điện thoại, địa chỉ, ghi chú</td><td>Giao đơn hàng</td></tr>
-    <tr><td>Đơn hàng và thanh toán</td><td>Món đã đặt, số tiền, phương thức, trạng thái, mã giao dịch VNPay</td><td>Xử lý đơn, đối soát, hoàn tiền</td></tr>
+    <tr><td>Đơn hàng và thanh toán</td><td>Món đã đặt, số tiền, phương thức, trạng thái, mã giao dịch VNPay/ZaloPay</td><td>Xử lý đơn, đối soát, hoàn tiền</td></tr>
     <tr><td>Đánh giá</td><td>Số sao, nhận xét về món đã nhận</td><td>Hiển thị công khai cho người dùng khác</td></tr>
+    <tr><td>Vị trí</td><td>Tọa độ điểm giao hàng khi bạn chọn trên bản đồ hoặc bấm lấy vị trí hiện tại; vị trí của tài xế khi tài xế tự bật chia sẻ</td><td>Tính khoảng cách, phí giao hàng, theo dõi đơn đang giao</td></tr>
+    <tr><td>Trò chuyện với trợ lý AI</td><td>Nội dung tin nhắn và câu trả lời</td><td>Trả lời câu hỏi, hiển thị lại lịch sử trò chuyện</td></tr>
     <tr><td>Thông tin kỹ thuật</td><td>Loại thiết bị, phiên bản Android, báo cáo lỗi khi ứng dụng gặp sự cố</td><td>Phát hiện và sửa lỗi</td></tr>
   </table>
-  <p>FoodGo <strong>không</strong> thu thập vị trí, danh bạ, micro hay camera. Ảnh chỉ được tải lên khi bạn tự chọn. Thông tin thẻ/tài khoản ngân hàng được nhập trực tiếp trên cổng VNPay; FoodGo không nhận và không lưu các thông tin này.</p>
+  <p>FoodGo <strong>không</strong> thu thập danh bạ, micro hay camera, và không theo dõi vị trí khi ứng dụng chạy nền. Bạn có thể từ chối quyền vị trí và nhập địa chỉ bằng tay. Ảnh chỉ được tải lên khi bạn tự chọn. Thông tin thẻ/tài khoản ngân hàng được nhập trực tiếp trên cổng thanh toán VNPay hoặc ZaloPay; FoodGo không nhận và không lưu các thông tin này.</p>
 
   <h2>2. Chia sẻ dữ liệu</h2>
   <ul>
-    <li><strong>VNPay</strong>: mã đơn và số tiền để xử lý thanh toán.</li>
-    <li><strong>Nhà cung cấp hạ tầng</strong> ([TÊN NHÀ CUNG CẤP MÁY CHỦ / CƠ SỞ DỮ LIỆU]): lưu trữ dữ liệu thay mặt chúng tôi.</li>
+    <li><strong>VNPay, ZaloPay</strong> (khi bạn chọn phương thức này): mã đơn và số tiền để xử lý thanh toán.</li>
+    <li><strong>Groq</strong> (dịch vụ trí tuệ nhân tạo): nội dung bạn nhắn cho trợ lý AI, câu tìm kiếm món phức tạp, và khi bạn hỏi về đơn hàng thì gồm trạng thái, món, số tiền của đơn. Chúng tôi không gửi tên, email, số điện thoại hay địa chỉ lấy từ tài khoản của bạn. Vui lòng không tự nhập các thông tin này vào khung chat.</li>
+    <li><strong>Google Maps</strong>: vị trí bản đồ và từ khóa địa chỉ bạn tìm.</li>
+    <li><strong>Nhà cung cấp hạ tầng</strong>: Amazon Web Services (máy chủ, Úc) và Neon (cơ sở dữ liệu, Singapore) lưu trữ dữ liệu thay mặt chúng tôi.</li>
     <li><strong>Google Firebase Crashlytics</strong> (nếu được bật): báo cáo lỗi kèm thông tin thiết bị và mã định danh tài khoản để tìm nguyên nhân sự cố.</li>
     <li>Cơ quan nhà nước khi pháp luật yêu cầu.</li>
   </ul>
   <p>Chúng tôi không bán dữ liệu cá nhân và không dùng dữ liệu cho quảng cáo.</p>
+
+  <h2>Về nội dung do AI tạo</h2>
+  <p>Câu trả lời của trợ lý trò chuyện do mô hình AI tạo tự động và có thể sai. Giá, món và trạng thái đơn chính thức là thông tin hiển thị trong thực đơn và trang đơn hàng. Trợ lý không tự đặt, sửa hay hủy đơn. Mục "Dành riêng cho bạn" được tính từ lịch sử đặt món, không dùng dịch vụ AI bên ngoài.</p>
 
   <h2>3. Bảo mật</h2>
   <p>Dữ liệu truyền qua HTTPS. Mật khẩu được băm bằng bcrypt. Phiên đăng nhập có thời hạn và bị thu hồi khi bạn đổi mật khẩu hoặc xóa tài khoản.</p>
 
   <h2>4. Thời gian lưu trữ</h2>
   <ul>
-    <li>Thông tin tài khoản, địa chỉ, thông báo, đánh giá: đến khi bạn xóa tài khoản.</li>
+    <li>Thông tin tài khoản, địa chỉ, thông báo, đánh giá, lịch sử trò chuyện với trợ lý AI: đến khi bạn xóa tài khoản.</li>
     <li>Đơn hàng và giao dịch thanh toán: giữ lại ở dạng đã ẩn danh (không còn tên, số điện thoại, địa chỉ) trong thời hạn [SỐ NĂM] năm theo quy định về kế toán và giải quyết khiếu nại.</li>
   </ul>
 

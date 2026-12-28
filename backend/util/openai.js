@@ -23,6 +23,7 @@
 // OPENAI_API_BASE=https://api.groq.com/openai/v1, OPENAI_MODEL=llama-3.3-70b-versatile.
 
 import logger from "./logger.js";
+import { recordAiUsage } from "../db/aiUsage.js";
 
 const apiBase = () => process.env.OPENAI_API_BASE || "https://api.openai.com/v1";
 
@@ -30,7 +31,49 @@ export class OpenAiError extends Error {}
 
 // messages: [{ role: "system"|"user"|"assistant"|"tool", content, ... }]
 // tools: [{ type: "function", function: {...} }] (optional)
-export const callOpenAi = async ({ messages, tools }) => {
+// feature: "chat" | "search" - co thi ghi nhat ky (model, token, do tre, tool)
+// vao ai_usage_logs, KHONG kem noi dung tin nhan.
+export const callOpenAi = async ({ messages, tools, feature }) => {
+  const startedAt = Date.now();
+  const record = (result) => (feature ? recordAiUsage({
+    feature,
+    provider: providerName(),
+    model: process.env.OPENAI_MODEL || "(chưa cấu hình)",
+    latencyMs: Date.now() - startedAt,
+    ...result,
+  }) : undefined);
+
+  try {
+    const response = await requestCompletion({ messages, tools });
+    await record({
+      ok: true,
+      promptTokens: response?.usage?.prompt_tokens ?? null,
+      completionTokens: response?.usage?.completion_tokens ?? null,
+      toolNames: extractToolCalls(response).map((call) => String(call?.function?.name || "?")),
+    });
+    return response;
+  } catch (error) {
+    await record({ ok: false, error: String(error.message).slice(0, 200) });
+    throw error;
+  }
+};
+
+const providerName = () => {
+  try { return new URL(apiBase()).hostname; } catch { return "(không rõ)"; }
+};
+
+// Model thinh thoang sinh tool call sai schema va Groq tra 400 tool_use_failed.
+// Loi ngau nhien, hoi lai mot lan thuong la duoc.
+const requestCompletion = async (params) => {
+  try {
+    return await requestOnce(params);
+  } catch (error) {
+    if (!error.retryable) throw error;
+    return requestOnce(params);
+  }
+};
+
+const requestOnce = async ({ messages, tools }) => {
   const apiKey = process.env.OPENAI_API_KEY;
   const model = process.env.OPENAI_MODEL;
   if (!apiKey) throw new OpenAiError("OPENAI_API_KEY chưa được cấu hình");
@@ -45,6 +88,7 @@ export const callOpenAi = async ({ messages, tools }) => {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20000),
     });
   } catch (error) {
     // Khong log API key - chi log thong tin loi mang
@@ -55,7 +99,9 @@ export const callOpenAi = async ({ messages, tools }) => {
   if (!response.ok) {
     const text = await response.text().catch(() => "");
     logger.error(`OpenAI API trả lỗi ${response.status}: ${text.slice(0, 500)}`);
-    throw new OpenAiError(`OpenAI API trả lỗi ${response.status}`);
+    const error = new OpenAiError(`OpenAI API trả lỗi ${response.status}`);
+    error.retryable = response.status === 400 && text.includes("tool_use_failed");
+    throw error;
   }
 
   return response.json();

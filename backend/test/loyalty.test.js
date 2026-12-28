@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calcPointsEarned, calcPointsDiscount, invalidPointsToRedeem } from "../util/loyalty.js";
+import { calcPointsEarned, calcPointsDiscount, capPointsToRedeem, invalidPointsToRedeem } from "../util/loyalty.js";
 
 // ---- calcPointsEarned ----
 
@@ -29,6 +29,15 @@ test("calcPointsDiscount: kep lai bang orderAmount, khong vuot don", () => {
 test("calcPointsDiscount: khong bao gio am", () => {
   assert.equal(calcPointsDiscount(0, 100000), 0);
   assert.equal(calcPointsDiscount(10, 0), 0);
+});
+
+// ---- capPointsToRedeem ----
+
+test("capPointsToRedeem: khong tru qua so diem can, le duoi 500d van tinh 1 diem", () => {
+  assert.equal(capPointsToRedeem(1000, 50000), 100);
+  assert.equal(capPointsToRedeem(1000, 50001), 101);
+  assert.equal(capPointsToRedeem(40, 50000), 40);
+  assert.equal(capPointsToRedeem(10, 0), 0);
 });
 
 // ---- invalidPointsToRedeem ----

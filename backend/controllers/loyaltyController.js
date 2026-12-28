@@ -4,7 +4,7 @@
 // doi trang thai), KHONG o day.
 import { findLoyaltyAccount, listLoyaltyTransactions } from "../db/loyalty.js";
 import { mapLoyaltyAccount, mapLoyaltyTransaction } from "../db/mappers.js";
-import { calcPointsDiscount, invalidPointsToRedeem } from "../util/loyalty.js";
+import { calcPointsDiscount, capPointsToRedeem, invalidPointsToRedeem } from "../util/loyalty.js";
 import { invalidInt, firstProblem } from "../util/validate.js";
 import { parseOptionalPagination, resolveLimits, buildMeta } from "../util/pagination.js";
 import logger from "../util/logger.js";
@@ -59,9 +59,11 @@ export const previewRedeemPoints = async (req, res) => {
       return res.status(400).json({ success: false, message: "Bạn không có đủ điểm thưởng để đổi" });
     }
 
-    const pointsDiscountAmount = calcPointsDiscount(pointsNum, orderAmount);
+    const pointsToRedeem = capPointsToRedeem(pointsNum, orderAmount);
+    const pointsDiscountAmount = calcPointsDiscount(pointsToRedeem, orderAmount);
     res.json({
       success: true,
+      pointsToRedeem,
       pointsDiscountAmount,
       finalAmount: orderAmount - pointsDiscountAmount,
       pointsBalance: balance,

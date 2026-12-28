@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">FoodGo</string>
     <string name="app_tagline">Món ngon giao tận nơi</string>
+    <string name="chat_ai_notice">Câu trả lời do AI tạo và có thể sai. Tin nhắn được gửi tới dịch vụ AI bên ngoài (Groq) để xử lý, vui lòng không nhập mật khẩu hay thông tin thẻ.</string>
 </resources>

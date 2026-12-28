@@ -10,12 +10,17 @@ import { query } from "./index.js";
 // db/orders.js
 const run = (client, text, params) => (client ? client.query(text, params) : query(text, params));
 
-// used_count: dem so dong voucher_redemptions - chi can cho man Admin xem
+// Don da huy tra lai luot dung: moi cho dem deu di qua day. Dong redemption van
+// giu lam lich su, nen ma tung duoc dung khong xoa duoc (FK RESTRICT -> 409).
+const ACTIVE_REDEMPTIONS =
+  "voucher_redemptions r JOIN orders o ON o.id = r.order_id AND o.status <> 'cancelled'";
+
+// used_count: dem so luot dung con hieu luc - chi can cho man Admin xem
 // nhanh, KHONG dung de kiem usage_limit luc dat hang (xem countVoucherRedemptions
 // chay TRONG transaction, sau khi da lockVoucherByCode).
 const VOUCHER_SELECT = `
   SELECT v.*,
-         (SELECT count(*)::int FROM voucher_redemptions r WHERE r.voucher_id = v.id) AS used_count
+         (SELECT count(*)::int FROM ${ACTIVE_REDEMPTIONS} WHERE r.voucher_id = v.id) AS used_count
   FROM vouchers v`;
 
 // ---------------------------------------------------------------- doc (admin)
@@ -90,13 +95,13 @@ export const lockVoucherByCode = async (client, code) => {
 
 export const countVoucherRedemptions = async (client, voucherId) => {
   const { rows } = await run(client,
-    "SELECT count(*)::int AS n FROM voucher_redemptions WHERE voucher_id = $1", [voucherId]);
+    `SELECT count(*)::int AS n FROM ${ACTIVE_REDEMPTIONS} WHERE r.voucher_id = $1`, [voucherId]);
   return rows[0].n;
 };
 
 export const countVoucherRedemptionsByUser = async (client, voucherId, userId) => {
   const { rows } = await run(client,
-    "SELECT count(*)::int AS n FROM voucher_redemptions WHERE voucher_id = $1 AND user_id = $2",
+    `SELECT count(*)::int AS n FROM ${ACTIVE_REDEMPTIONS} WHERE r.voucher_id = $1 AND r.user_id = $2`,
     [voucherId, userId]);
   return rows[0].n;
 };

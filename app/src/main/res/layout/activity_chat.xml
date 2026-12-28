@@ -14,6 +14,18 @@
         app:navigationIcon="@drawable/ic_back"
         app:title="Trợ lý AI FoodGo" />
 
+    <TextView
+        android:id="@+id/text_ai_notice"
+        style="@style/Text.App.Caption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/background"
+        android:paddingStart="16dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="8dp"
+        android:text="@string/chat_ai_notice" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recycler_messages"
         android:layout_width="match_parent"

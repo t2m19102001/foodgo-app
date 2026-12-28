@@ -31,6 +31,12 @@ public class PaymentStatusHelper {
         }
     }
 
+    public static String methodLabel(String paymentMethod) {
+        if ("vnpay".equals(paymentMethod)) return "Thanh toán online qua VNPay";
+        if ("zalopay".equals(paymentMethod)) return "Thanh toán online qua ZaloPay";
+        return "Thanh toán khi nhận hàng (COD)";
+    }
+
     public static int getColorRes(String paymentStatus) {
         if (PAID.equals(paymentStatus)) {
             return R.color.status_delivered;

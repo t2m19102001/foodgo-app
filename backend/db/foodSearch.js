@@ -53,3 +53,33 @@ export const searchFoods = async ({ keyword, categoryName, minPrice, maxPrice, m
   );
   return rows;
 };
+
+export const listCategoryNames = async () =>
+  (await query("SELECT name FROM categories ORDER BY name")).rows.map((row) => row.name);
+
+const positive = (value) => (Number(value) > 0 ? Number(value) : undefined);
+const text = (value) => (typeof value === "string" && value.trim() ? value.trim() : undefined);
+
+// Ban danh cho bo loc do LLM sinh ra. Model hay (1) tu nghi ra ten danh muc
+// ("Phở" thay vi "Bún & Phở"), (2) dien 0/"" cho truong khong can, (3) dat tu
+// khoa qua sat cau noi ("đồ uống mát"). Loc cung theo nhung gia tri do se bao
+// "khong co mon" trong khi mon dang ban. Ket qua van luon tu bang foods that.
+// relaxed = true: da bo tu khoa, chi con danh muc va gia. CHI noi khi co danh
+// muc: "pizza duoi 60k" ma bo tu khoa thi ra toan mon khong lien quan.
+export const searchFoodsFromLlm = async (filters = {}) => {
+  const raw = text(filters.categoryName);
+  const wanted = /^(all|any|none|null|tất cả)$/i.test(raw || "") ? undefined : raw;
+  const categoryName = wanted
+    && (await listCategoryNames()).find((name) => name.toLowerCase() === wanted.toLowerCase());
+  const clean = {
+    keyword: text(filters.keyword) || (categoryName ? undefined : wanted),
+    categoryName,
+    minPrice: positive(filters.minPrice),
+    maxPrice: positive(filters.maxPrice),
+    minRating: positive(filters.minRating),
+    limit: filters.limit,
+  };
+  const rows = await searchFoods(clean);
+  if (rows.length > 0 || !clean.keyword || !clean.categoryName) return { rows, relaxed: false };
+  return { rows: await searchFoods({ ...clean, keyword: undefined }), relaxed: true };
+};

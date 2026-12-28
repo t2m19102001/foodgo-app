@@ -85,6 +85,8 @@ test("OpenAI loi: van giu message user, KHONG luu message assistant rong, tra re
 
   const messages = await rowsOf("chat_messages");
   assert.deepEqual(messages.map((m) => m.role), ["user"]);
+  const logs = await rowsOf("ai_usage_logs");
+  assert.deepEqual(logs.map((l) => l.ok), [false], "lan goi loi cung phai duoc ghi nhat ky");
 });
 
 test("get_my_order_status qua tool-call chi doc don cua CHINH user dang chat, khong lo don nguoi khac", { skip }, async () => {
@@ -110,8 +112,33 @@ test("get_my_order_status qua tool-call chi doc don cua CHINH user dang chat, kh
   assert.ok(toolMessage, "phai gui lai ket qua tool (role=tool) cho OpenAI");
 
   const toolResult = JSON.parse(toolMessage.content);
-  const orderIds = toolResult.orders.map((o) => o._id);
-  assert.deepEqual(orderIds, [myOrderId], "chi duoc thay don cua chinh minh");
+  const orderCodes = toolResult.orders.map((o) => o.code);
+  assert.deepEqual(orderCodes, [myOrderId.slice(-8)], "chi duoc thay don cua chinh minh");
+
+  // Noi dung nay di sang nha cung cap LLM: khong duoc kem ten/SDT/dia chi
+  assert.doesNotMatch(toolMessage.content, /0900000000|"address"|"phone"|fullName|shipLat/);
+
+  const logs = await rowsOf("ai_usage_logs");
+  assert.deepEqual(logs.map((l) => [l.feature, l.ok, l.tool_names]),
+    [["chat", true, ["get_my_order_status"]], ["chat", true, []]]);
+});
+
+test("bo loc LLM sai danh muc / dien 0 van tim ra mon that", { skip }, async () => {
+  const { searchFoodsFromLlm } = await import("../db/foodSearch.js");
+  await makeFood(await makeCategory("Bún & Phở"), { name: "Phở bò tái nạm" });
+  await makeFood(await makeCategory("Đồ uống"), { name: "Nước ép cam" });
+  const names = async (filters) => {
+    const { rows, relaxed } = await searchFoodsFromLlm(filters);
+    return [rows.map((r) => r.name), relaxed];
+  };
+  // Dung tham so model that da tra ve khi kiem chung voi Groq 28/12/2026
+  assert.deepEqual(await names({ categoryName: "Phở", keyword: "bò tái nạm" }), [["Phở bò tái nạm"], false]);
+  assert.deepEqual(await names({ keyword: "phở", categoryName: "", minPrice: 0, maxPrice: 0, minRating: 0 }), [["Phở bò tái nạm"], false]);
+  assert.deepEqual(await names({ categoryName: "Phở" }), [["Phở bò tái nạm"], false]);
+  assert.deepEqual(await names({ categoryName: "Đồ uống", keyword: "đồ uống mát" }), [["Nước ép cam"], true]);
+  assert.deepEqual(await names({ categoryName: "ALL", keyword: "", maxPrice: 100000 }), [["Nước ép cam", "Phở bò tái nạm"], false]);
+  assert.deepEqual(await names({ keyword: "pizza" }), [[], false]);
+  assert.deepEqual(await names({ keyword: "pizza", maxPrice: 100000 }), [[], false]);
 });
 
 test("getHistory tra dung thu tu thoi gian, rong khi chua chat lan nao", { skip }, async () => {

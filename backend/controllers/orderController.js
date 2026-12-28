@@ -26,17 +26,19 @@ import {
 } from "../db/loyalty.js";
 import { buildPaymentUrl, verifySignature } from "../util/vnpay.js";
 import { createOrder as createZalopayOrder, verifyCallbackMac as verifyZalopayMac, ZaloPayError } from "../util/zalopay.js";
+import {
+  ALL_PAYMENT_METHODS, isPaymentMethodAvailable, availablePaymentMethods,
+} from "../util/paymentMethods.js";
 import { calcEta, addMinutes, detectEtaDelay } from "../util/eta.js";
 import { haversineDistanceKm, calcShippingFee } from "../util/shipping.js";
 import { calcDiscountAmount, validateVoucherConditions } from "../util/voucher.js";
-import { calcPointsEarned, calcPointsDiscount, invalidPointsToRedeem } from "../util/loyalty.js";
+import { calcPointsEarned, calcPointsDiscount, capPointsToRedeem, invalidPointsToRedeem } from "../util/loyalty.js";
 import { parseOrderPagination } from "../util/pagination.js";
 import { isUuid } from "../util/ids.js";
 import { HttpError, badRequest, sendHttpError } from "../util/httpError.js";
 import { invalidUuid, invalidOptionalText, invalidInt, firstProblem } from "../util/validate.js";
 import logger from "../util/logger.js";
 
-const VALID_PAYMENT_METHODS = ["cod", "vnpay", "zalopay"];
 const VALID_STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled"];
 const NEXT_STATUSES = {
   pending: ["confirmed", "cancelled"],
@@ -118,6 +120,11 @@ const attachEtaWarnings = async (rows, orders) => {
   return orders;
 };
 
+// Cong khai: app hoi truoc khi ve man Thanh toan de chi hien cong dung duoc
+export const getPaymentMethods = (req, res) => {
+  res.json({ success: true, methods: availablePaymentMethods() });
+};
+
 export const placeOrder = async (req, res) => {
   try {
     const { items, address, clientRequestId, paymentMethod, voucherCode, pointsToRedeem } = req.body || {};
@@ -134,7 +141,18 @@ export const placeOrder = async (req, res) => {
     if (pointsProblem) return badRequest(res, pointsProblem);
     const pointsToRedeemRaw = pointsToRedeem ? Number(pointsToRedeem) : 0;
 
-    const normalizedPaymentMethod = VALID_PAYMENT_METHODS.includes(paymentMethod) ? paymentMethod : "cod";
+    // Bo trong = COD. Gia tri la thi tu choi, KHONG am tham doi sang COD: khach
+    // tuong minh da tra online trong khi don lai la tien mat.
+    const normalizedPaymentMethod = paymentMethod || "cod";
+    if (!ALL_PAYMENT_METHODS.includes(normalizedPaymentMethod)) {
+      return badRequest(res, "Phương thức thanh toán không hợp lệ");
+    }
+    // Chan TRUOC khi tao don/tru kho. Don da ton tai thi cho qua: khach co the
+    // dang thanh toan do luc cong bi tat.
+    if (!isPaymentMethodAvailable(normalizedPaymentMethod)
+        && !(await findOrderByRequestId(req.userId, clientRequestId))) {
+      return badRequest(res, "Phương thức thanh toán này hiện chưa sẵn sàng, vui lòng chọn phương thức khác");
+    }
 
     if (!Array.isArray(items) || items.length === 0) {
       return badRequest(res, "Giỏ hàng trống");
@@ -189,8 +207,9 @@ export const placeOrder = async (req, res) => {
     // Phi ship: tinh tu khoang cach nha hang - dia chi giao (xem util/shipping.js).
     // Khong co toa do nha hang cau hinh hoac khach khong chon toa do giao
     // hang -> dung muc phi co dinh (distanceKm = null), khong chan dat hang.
-    const restaurantLat = Number(process.env.RESTAURANT_LAT);
-    const restaurantLng = Number(process.env.RESTAURANT_LNG);
+    // parseFloat chu khong Number: Number("") = 0, bien de trong se thanh toa do (0,0)
+    const restaurantLat = Number.parseFloat(process.env.RESTAURANT_LAT);
+    const restaurantLng = Number.parseFloat(process.env.RESTAURANT_LNG);
     let distanceKm = null;
     if (Number.isFinite(restaurantLat) && Number.isFinite(restaurantLng)
         && address.lat != null && address.lng != null) {
@@ -302,18 +321,26 @@ export const placeOrder = async (req, res) => {
           throw new HttpError(400, "Bạn không có đủ điểm thưởng để đổi");
         }
 
-        pointsDiscountAmount = calcPointsDiscount(pointsToRedeemRaw, finalAmount);
-        finalAmount -= pointsDiscountAmount;
-        const newBalance = account.points_balance - pointsToRedeemRaw;
+        const pointsRedeemed = capPointsToRedeem(pointsToRedeemRaw, finalAmount);
+        if (pointsRedeemed > 0) { // don da 0d nho voucher thi khong can diem nao
+          pointsDiscountAmount = calcPointsDiscount(pointsRedeemed, finalAmount);
+          finalAmount -= pointsDiscountAmount;
+          const newBalance = account.points_balance - pointsRedeemed;
 
-        await applyOrderPointsRedeemed(client, orderId, {
-          amount: finalAmount, pointsRedeemed: pointsToRedeemRaw, pointsDiscountAmount,
-        });
-        await insertLoyaltyTransaction(client, {
-          userId: req.userId, orderId, type: "redeem", points: -pointsToRedeemRaw, balanceAfter: newBalance,
-          note: "Đổi điểm lấy giảm giá",
-        });
-        await setLoyaltyBalance(client, req.userId, newBalance);
+          await applyOrderPointsRedeemed(client, orderId, {
+            amount: finalAmount, pointsRedeemed, pointsDiscountAmount,
+          });
+          await insertLoyaltyTransaction(client, {
+            userId: req.userId, orderId, type: "redeem", points: -pointsRedeemed, balanceAfter: newBalance,
+            note: "Đổi điểm lấy giảm giá",
+          });
+          await setLoyaltyBalance(client, req.userId, newBalance);
+        }
+      }
+
+      // Cong thanh toan khong nhan so tien 0: don se treo roi tu huy
+      if (finalAmount === 0 && normalizedPaymentMethod !== "cod") {
+        throw new HttpError(400, "Đơn 0đ, vui lòng chọn thanh toán khi nhận hàng");
       }
 
       // Smart ETA: tinh baseline MOT LAN luc dat hang (xem util/eta.js).

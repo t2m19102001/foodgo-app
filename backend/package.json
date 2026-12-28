@@ -13,6 +13,9 @@
     "verify:db": "node scripts/verify-db.mjs",
     "seed": "node scripts/seed.mjs",
     "reconcile": "node scripts/reconcile-payments.mjs",
+    "check:payments": "node scripts/check-payments.mjs",
+    "ai:eval": "node scripts/ai-eval.mjs",
+    "ai:report": "node scripts/ai-report.mjs",
     "test:db": "node --test --test-concurrency=1 test/*.db.test.js"
   },
   "dependencies": {

@@ -1,0 +1,28 @@
+# Phan them cho server that (EC2), chay chong len docker-compose.yml:
+#   sudo docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+services:
+  backend:
+    # Khong mo 5000 ra internet: di thang vao day la HTTP khong ma hoa va gia
+    # duoc X-Forwarded-For de ne rate limit. Ben ngoai chi vao qua Caddy.
+    ports: !override
+      - "127.0.0.1:5000:5000"
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      FOODGO_DOMAIN: ${FOODGO_DOMAIN:?Thieu FOODGO_DOMAIN trong .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Chung chi HTTPS nam o day, mat volume nay la phai xin lai
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

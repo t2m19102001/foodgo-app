@@ -72,7 +72,7 @@ const TABLES = [
   "order_status_history", "payments", "payment_attempts", "zalopay_transactions",
   "voucher_redemptions", "loyalty_transactions", "loyalty_accounts",
   "delivery_estimates", "driver_locations", "order_items", "orders",
-  "reviews", "notifications", "addresses", "foods", "categories", "users", "vouchers",
+  "reviews", "notifications", "addresses", "foods", "categories", "users", "vouchers", "ai_usage_logs",
 ];
 
 export const resetDb = async () => {

@@ -29,6 +29,7 @@ import com.foodgo_app.model.response.NotificationListResponse;
 import com.foodgo_app.model.response.OrderDetailResponse;
 import com.foodgo_app.model.response.OrderListResponse;
 import com.foodgo_app.model.response.OrderStatsResponse;
+import com.foodgo_app.model.response.PaymentMethodsResponse;
 import com.foodgo_app.model.response.PlaceOrderRequest;
 import com.foodgo_app.model.response.ProfileResponse;
 import com.foodgo_app.model.response.RegisterRequest;
@@ -168,6 +169,9 @@ public interface ApiService {
     Call<SimpleResponse> deleteCategory(@Path("id") String id);
 
     // ===== Order =====
+    @GET("api/order/payment-methods")
+    Call<PaymentMethodsResponse> getPaymentMethods();
+
     @POST("api/order")
     Call<OrderDetailResponse> placeOrder(@Body PlaceOrderRequest body);
 

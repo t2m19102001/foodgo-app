@@ -4,7 +4,7 @@ import { deleteImageSafe } from "../util/uploadFile.js";
 import { buildMeta, parseOptionalPagination, resolveLimits } from "../util/pagination.js";
 import { isUuid } from "../util/ids.js";
 import { parseSearchIntent } from "../util/searchIntent.js";
-import { searchFoods } from "../db/foodSearch.js";
+import { listCategoryNames, searchFoods, searchFoodsFromLlm } from "../db/foodSearch.js";
 import { getSimilarFoods } from "../db/contentProfile.js";
 import { callOpenAi, extractText } from "../util/openai.js";
 import logger from "../util/logger.js";
@@ -328,6 +328,7 @@ Giá tính bằng VND. Nếu không chắc một trường, để null.`;
 const refineWithLlm = async (text, categoryNames, fallbackIntent) => {
   try {
     const response = await callOpenAi({
+      feature: "search",
       messages: [{ role: "user", content: buildExtractionPrompt(text, categoryNames) }],
     });
     const match = extractText(response).match(/\{[\s\S]*\}/);
@@ -368,22 +369,23 @@ export const aiSearchFood = async (req, res) => {
       return res.status(400).json({ success: false, message: "Câu tìm kiếm quá dài" });
     }
 
-    const { rows: categoryRows } = await query("SELECT name FROM categories ORDER BY name");
-    const categoryNames = categoryRows.map((row) => row.name);
+    const categoryNames = await listCategoryNames();
 
     let intent = parseSearchIntent(q, categoryNames);
-    if (intent.needsLlmFallback) {
+    const usedLlm = intent.needsLlmFallback;
+    if (usedLlm) {
       intent = await refineWithLlm(q, categoryNames, intent);
     }
 
-    const foods = await searchFoods({
+    const filters = {
       keyword: intent.keyword,
       categoryName: intent.categoryName,
       minPrice: intent.minPrice,
       maxPrice: intent.maxPrice,
       minRating: intent.minRating,
       limit: 20,
-    });
+    };
+    const foods = usedLlm ? (await searchFoodsFromLlm(filters)).rows : await searchFoods(filters);
 
     res.json({
       success: true,

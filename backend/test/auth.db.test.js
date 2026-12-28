@@ -165,10 +165,20 @@ test("xoa tai khoan: an danh hoa user + don cu, xoa dia chi/thong bao, email dan
     "INSERT INTO addresses (user_id, full_name, phone, address, is_default) VALUES ($1, 'A', '09', 'HN', true)",
     [userId]);
   await db.query("INSERT INTO notifications (user_id, title, message) VALUES ($1, 't', 'm')", [userId]);
+  await db.query("UPDATE orders SET ship_lat = 10.8, ship_lng = 106.7 WHERE id = $1", [orderId]);
+  await db.query(
+    `WITH c AS (INSERT INTO chat_conversations (user_id) VALUES ($1) RETURNING id)
+     INSERT INTO chat_messages (conversation_id, role, content) SELECT id, 'user', 'nha toi o Le Loi' FROM c`,
+    [userId]);
 
   const response = makeResponse();
   await auth.deleteAccount({ userId, body: { password: "matkhau123" } }, response);
   assert.equal(response.statusCode, 200, JSON.stringify(response.body));
+
+  const leftover = (await db.query(
+    `SELECT (SELECT count(*)::int FROM chat_messages) AS chats,
+            (SELECT count(*)::int FROM orders WHERE ship_lat IS NOT NULL OR ship_lng IS NOT NULL) AS coords`)).rows[0];
+  assert.deepEqual(leftover, { chats: 0, coords: 0 }, "khong duoc giu lich su chat va toa do giao hang");
 
   const user = (await db.query("SELECT * FROM users WHERE id = $1", [userId])).rows[0];
   assert.ok(user.deleted_at);
@@ -285,6 +295,39 @@ test("reset-password: ma sai hoac het han bi tu choi, khong doi mat khau", { ski
   const after = await db.query("SELECT password, token_version FROM users WHERE id = $1", [userId]);
   assert.equal(after.rows[0].password, hash, "mat khau khong duoc doi khi ma het han");
   assert.equal(after.rows[0].token_version, 0);
+});
+
+const insertResetCode = (userId, code) => db.query(
+  `INSERT INTO password_reset_codes (user_id, code_hash, expires_at)
+   VALUES ($1, encode(sha256($2::bytea), 'hex'), now() + interval '15 minutes')`, [userId, code]);
+const tryReset = async (email, code) => {
+  const response = makeResponse();
+  await auth.resetPassword({ body: { email, code, newPassword: "matkhaumoi" } }, response);
+  return response.statusCode;
+};
+
+test("reset-password: xin ma moi thi ma cu het hieu luc, ke ca sau khi ma moi da dung", { skip }, async () => {
+  const email = "macu@test.local";
+  const userId = await makeAccount(email);
+  await insertResetCode(userId, "111111");
+  await auth.requestPasswordReset({ body: { email } }, makeResponse());
+  assert.equal(await tryReset(email, "111111"), 400, "ma cu phai bi tu choi");
+
+  await insertResetCode(userId, "222222");
+  assert.equal(await tryReset(email, "222222"), 200);
+  assert.equal(await tryReset(email, "111111"), 400);
+});
+
+test("reset-password: sai 5 lan thi khoa ma (ke ca gui song song), xin ma moi thi dung lai duoc", { skip }, async () => {
+  const email = "khoama@test.local";
+  const userId = await makeAccount(email);
+  await insertResetCode(userId, "111111");
+  await Promise.all(["000001", "000002", "000003", "000004", "000005"].map((code) => tryReset(email, code)));
+  assert.equal(await tryReset(email, "111111"), 400, "ma dung cung phai bi khoa sau 5 lan sai");
+
+  await insertResetCode(userId, "222222");
+  for (const code of ["000001", "000002", "000003", "000004"]) assert.equal(await tryReset(email, code), 400);
+  assert.equal(await tryReset(email, "222222"), 200, "sai 4 lan van con dung duoc");
 });
 
 test("xoa tai khoan: con don dang giao -> 409; don VNPay chua tra tien thi duoc huy", { skip }, async () => {

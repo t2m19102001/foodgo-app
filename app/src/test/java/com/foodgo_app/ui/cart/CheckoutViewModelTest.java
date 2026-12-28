@@ -14,11 +14,18 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 
 import com.foodgo_app.model.Food;
 import com.foodgo_app.model.response.AddressListResponse;
+import com.foodgo_app.model.response.LoyaltyAccountResponse;
 import com.foodgo_app.model.response.OrderDetailResponse;
+import com.foodgo_app.model.response.PaymentMethodsResponse;
 import com.foodgo_app.model.response.PlaceOrderRequest;
+import com.foodgo_app.model.response.PreviewRedeemPointsResponse;
+import com.foodgo_app.model.response.RestaurantLocationResponse;
 import com.foodgo_app.repository.AddressRepository;
 import com.foodgo_app.repository.CartRepository;
+import com.foodgo_app.repository.LoyaltyRepository;
 import com.foodgo_app.repository.OrderRepository;
+import com.foodgo_app.repository.RestaurantRepository;
+import com.foodgo_app.repository.VoucherRepository;
 import com.foodgo_app.testutil.FakeCall;
 import com.foodgo_app.util.SessionManager;
 import com.google.gson.Gson;
@@ -30,6 +37,8 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+
+import java.util.List;
 
 import retrofit2.Call;
 import retrofit2.Response;
@@ -210,5 +219,90 @@ public class CheckoutViewModelTest {
         viewModel.placeOrder("vnpay");
         assertEquals(1, placeOrderCalls[0]);
         assertEquals(1, checkStatusCalls[0]);
+    }
+
+    @Test
+    public void redeemingMorePointsThanNeededUsesTheNumberTheServerWillDeduct() {
+        cartRepository.addToCart(food("f1", "Phở bò", 50000));
+        AddressListResponse address = GSON.fromJson(
+                "{\"success\":true,\"addresses\":[{\"_id\":\"addr1\",\"fullName\":\"A\",\"phone\":\"0900000000\","
+                        + "\"address\":\"1 Le Loi\",\"lat\":10.77,\"lng\":106.7,\"isDefault\":true}]}",
+                AddressListResponse.class);
+        RestaurantLocationResponse location = GSON.fromJson(
+                "{\"success\":true,\"lat\":10.77,\"lng\":106.7}", RestaurantLocationResponse.class);
+        PreviewRedeemPointsResponse preview = GSON.fromJson(
+                "{\"success\":true,\"pointsToRedeem\":130,\"pointsDiscountAmount\":65000}",
+                PreviewRedeemPointsResponse.class);
+        double[] previewedAmount = {0};
+        PlaceOrderRequest[] sent = {null};
+        CheckoutViewModel viewModel = new CheckoutViewModel(application, cartRepository,
+                new OrderRepository(application) {
+                    @Override
+                    public Call<OrderDetailResponse> placeOrder(PlaceOrderRequest request) {
+                        sent[0] = request;
+                        return new FakeCall<>(new java.io.IOException("offline"));
+                    }
+                },
+                new AddressRepository(application) {
+                    @Override
+                    public Call<AddressListResponse> getMyAddresses() {
+                        return new FakeCall<>(Response.success(address));
+                    }
+                },
+                new VoucherRepository(application),
+                new LoyaltyRepository(application) {
+                    @Override
+                    public Call<LoyaltyAccountResponse> getMyLoyaltyAccount() {
+                        return new FakeCall<>(Response.success(GSON.fromJson(
+                                "{\"success\":true,\"account\":{\"pointsBalance\":1000}}",
+                                LoyaltyAccountResponse.class)));
+                    }
+
+                    @Override
+                    public Call<PreviewRedeemPointsResponse> previewRedeemPoints(double orderAmount, int points) {
+                        previewedAmount[0] = orderAmount;
+                        return new FakeCall<>(Response.success(preview));
+                    }
+                },
+                new RestaurantRepository(application) {
+                    @Override
+                    public Call<RestaurantLocationResponse> getLocation() {
+                        return new FakeCall<>(Response.success(location));
+                    }
+                });
+
+        viewModel.applyPointsToRedeem(1000);
+        viewModel.placeOrder("cod");
+
+        assertEquals("50.000 tien mon + 15.000 phi ship", 65000, previewedAmount[0], 0);
+        assertEquals(Integer.valueOf(130), viewModel.getPointsToRedeem().getValue());
+        assertEquals(Integer.valueOf(130), sent[0].getPointsToRedeem());
+    }
+
+    private CheckoutViewModel viewModelWithPaymentMethods(Call<PaymentMethodsResponse> call) {
+        return new CheckoutViewModel(application, cartRepository, new OrderRepository(application) {
+            @Override
+            public Call<PaymentMethodsResponse> getPaymentMethods() {
+                return call;
+            }
+        }, addressRepositoryWithDefault());
+    }
+
+    @Test
+    public void onlyMethodsReportedByServerAreOffered() {
+        PaymentMethodsResponse body = GSON.fromJson(
+                "{\"success\":true,\"methods\":[{\"id\":\"cod\",\"sandbox\":false},{\"id\":\"vnpay\",\"sandbox\":true}]}",
+                PaymentMethodsResponse.class);
+        List<PaymentMethodsResponse.Method> methods = viewModelWithPaymentMethods(
+                new FakeCall<>(Response.success(body))).getPaymentMethods().getValue();
+        assertEquals(2, methods.size());
+        assertEquals("vnpay", methods.get(1).getId());
+        assertTrue(methods.get(1).isSandbox());
+    }
+
+    @Test
+    public void noOnlineMethodIsOfferedWhenServerCannotBeAsked() {
+        assertTrue(viewModelWithPaymentMethods(new FakeCall<>(new java.io.IOException("offline")))
+                .getPaymentMethods().getValue().isEmpty());
     }
 }

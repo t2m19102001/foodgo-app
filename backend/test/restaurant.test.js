@@ -37,6 +37,13 @@ test("tra 503 khi chua cau hinh toa do (khong tra toa do bia)", () => {
 
   assert.equal(response.statusCode, 503);
   assert.equal(response.body.success, false);
+
+  // De trong nhu .env.example, khong duoc hieu thanh toa do (0,0)
+  process.env.RESTAURANT_LAT = "";
+  process.env.RESTAURANT_LNG = "";
+  const blank = makeResponse();
+  getRestaurantLocation({}, blank);
+  assert.equal(blank.statusCode, 503);
 });
 
 test("mac dinh ten 'FoodGo' khi khong dat RESTAURANT_NAME", () => {

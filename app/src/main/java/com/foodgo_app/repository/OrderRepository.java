@@ -13,6 +13,7 @@ import com.foodgo_app.model.response.CancelOrderRequest;
 import com.foodgo_app.model.response.OrderDetailResponse;
 import com.foodgo_app.model.response.OrderListResponse;
 import com.foodgo_app.model.response.OrderStatsResponse;
+import com.foodgo_app.model.response.PaymentMethodsResponse;
 import com.foodgo_app.model.response.PlaceOrderRequest;
 import com.foodgo_app.model.response.UpdateStatusRequest;
 
@@ -26,6 +27,10 @@ public class OrderRepository {
 
     public OrderRepository(Context context) {
         apiService = ApiClient.getApiService(context);
+    }
+
+    public Call<PaymentMethodsResponse> getPaymentMethods() {
+        return apiService.getPaymentMethods();
     }
 
     public Call<OrderDetailResponse> placeOrder(PlaceOrderRequest request) {

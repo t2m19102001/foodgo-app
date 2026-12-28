@@ -288,13 +288,18 @@ export const deleteAccount = async (req, res) => {
       }
 
       await client.query(
-        `UPDATE orders SET ship_full_name = 'Đã xóa', ship_phone = '', ship_address = '', ship_note = ''
+        `UPDATE orders SET ship_full_name = 'Đã xóa', ship_phone = '', ship_address = '', ship_note = '',
+           ship_lat = NULL, ship_lng = NULL
          WHERE user_id = $1`,
         [req.userId]
       );
       await client.query("DELETE FROM addresses WHERE user_id = $1", [req.userId]);
       await client.query("DELETE FROM notifications WHERE user_id = $1", [req.userId]);
       await client.query("DELETE FROM reviews WHERE user_id = $1", [req.userId]);
+      // users chi bi an danh hoa chu khong bi DELETE, nen ON DELETE CASCADE cua
+      // hai bang nay khong bao gio chay - phai xoa tay
+      await client.query("DELETE FROM chat_conversations WHERE user_id = $1", [req.userId]);
+      await client.query("DELETE FROM driver_locations WHERE driver_id = $1", [req.userId]);
       await client.query(
         `UPDATE users SET
            name = 'Người dùng đã xóa',
@@ -321,10 +326,12 @@ export const deleteAccount = async (req, res) => {
 
 // =============================================== Quen mat khau
 //
-// Ma OTP 6 so gui qua email, het han 15 phut, dung duoc 1 lan. Khong tiet lo
+// Ma OTP 6 so gui qua email, het han 15 phut, dung duoc 1 lan, khoa sau 5 lan
+// nhap sai. Chi ma MOI NHAT cua tai khoan co hieu luc. Khong tiet lo
 // email co ton tai hay khong (cung tinh than voi loginUser): luon tra ve cung
 // thong bao, chi gui mail THAT khi tai khoan ton tai.
 const RESET_CODE_TTL_MINUTES = 15;
+const RESET_CODE_MAX_ATTEMPTS = 5;
 const hashResetCode = (code) => createHash("sha256").update(code).digest("hex");
 const generateResetCode = () => String(randomInt(0, 1000000)).padStart(6, "0");
 
@@ -378,24 +385,33 @@ export const resetPassword = async (req, res) => {
     }
     const normalizedEmail = email.toLowerCase().trim();
 
-    await withTransaction(async (client) => {
+    // Ma sai thi RETURN false chu khong throw: throw se ROLLBACK luon bo dem
+    // failed_attempts vua tang.
+    const done = await withTransaction(async (client) => {
       const { rows: userRows } = await client.query(
         "SELECT id FROM users WHERE email = $1 AND deleted_at IS NULL",
         [normalizedEmail]
       );
       const user = userRows[0];
-      // Thong bao chung cho "khong co tai khoan" va "ma sai/het han" - khong
-      // tiet lo email nao da dang ky.
-      if (!user) throw new HttpError(400, "Mã xác nhận không đúng hoặc đã hết hạn");
+      if (!user) return false;
 
+      // Lay ma moi nhat TRUOC roi moi xet con dung duoc khong: loc ngay trong
+      // WHERE thi ma cu se song lai khi ma moi da dung/het han/bi khoa.
       const { rows: codeRows } = await client.query(
-        `SELECT id FROM password_reset_codes
-         WHERE user_id = $1 AND code_hash = $2 AND used_at IS NULL AND expires_at > now()
+        `SELECT id, code_hash,
+                (used_at IS NULL AND expires_at > now() AND failed_attempts < $2) AS usable
+         FROM password_reset_codes
+         WHERE user_id = $1
          ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
-        [user.id, hashResetCode(code)]
+        [user.id, RESET_CODE_MAX_ATTEMPTS]
       );
       const resetCode = codeRows[0];
-      if (!resetCode) throw new HttpError(400, "Mã xác nhận không đúng hoặc đã hết hạn");
+      if (!resetCode?.usable) return false;
+      if (resetCode.code_hash !== hashResetCode(code)) {
+        await client.query(
+          "UPDATE password_reset_codes SET failed_attempts = failed_attempts + 1 WHERE id = $1", [resetCode.id]);
+        return false;
+      }
 
       const hashed = await bcrypt.hash(newPassword, await bcrypt.genSalt(10));
       // token_version tang len lam moi token da phat truoc do het hieu luc,
@@ -405,7 +421,14 @@ export const resetPassword = async (req, res) => {
         [user.id, hashed]
       );
       await client.query("UPDATE password_reset_codes SET used_at = now() WHERE id = $1", [resetCode.id]);
+      return true;
     });
+
+    // Thong bao chung cho "khong co tai khoan" va "ma sai/het han/bi khoa" -
+    // khong tiet lo email nao da dang ky.
+    if (!done) {
+      return res.status(400).json({ success: false, message: "Mã xác nhận không đúng hoặc đã hết hạn" });
+    }
 
     res.json({ success: true, message: "Đặt lại mật khẩu thành công, vui lòng đăng nhập lại" });
   } catch (error) {

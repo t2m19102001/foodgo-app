@@ -16,6 +16,13 @@ public class PaymentStatusHelperTest {
     }
 
     @Test
+    public void onlineOrdersAreNeverLabelledAsCod() {
+        assertEquals("Thanh toán online qua VNPay", PaymentStatusHelper.methodLabel("vnpay"));
+        assertEquals("Thanh toán online qua ZaloPay", PaymentStatusHelper.methodLabel("zalopay"));
+        assertEquals("Thanh toán khi nhận hàng (COD)", PaymentStatusHelper.methodLabel("cod"));
+    }
+
+    @Test
     public void unknownStatusFallsBackToUnpaidAndNullIsHandled() {
         assertEquals("Chưa thanh toán", PaymentStatusHelper.getDisplayName("refunded"));
         assertEquals("Không xác định", PaymentStatusHelper.getDisplayName(null));

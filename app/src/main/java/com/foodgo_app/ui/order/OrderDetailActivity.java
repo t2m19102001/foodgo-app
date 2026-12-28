@@ -210,8 +210,7 @@ public class OrderDetailActivity extends AppCompatActivity {
         OrderStatusHelper.applyChip(textStatus, order.getStatus());
         textDate.setText("Đặt lúc " + DateUtils.format(order.getDate()));
         textAmount.setText(CurrencyUtils.formatVnd(order.getAmount()));
-        textPaymentCaption.setText("vnpay".equals(order.getPaymentMethod())
-                ? "Thanh toán online qua VNPay" : "Thanh toán khi nhận hàng (COD)");
+        textPaymentCaption.setText(PaymentStatusHelper.methodLabel(order.getPaymentMethod()));
         PaymentStatusHelper.applyChip(textPaymentStatus, order.getPaymentStatus());
         itemAdapter.setItems(order.getItems());
         itemAdapter.setReviewEnabled(OrderStatusHelper.DELIVERED.equals(order.getStatus()));

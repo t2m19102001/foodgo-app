@@ -2,8 +2,8 @@
 // ban ghi tinh, dung env la du. Public (khong can dang nhap): ca man hinh
 // chua dang nhap van can hien pin nha hang/tinh khoang cach.
 export const getRestaurantLocation = (req, res) => {
-  const lat = Number(process.env.RESTAURANT_LAT);
-  const lng = Number(process.env.RESTAURANT_LNG);
+  const lat = Number.parseFloat(process.env.RESTAURANT_LAT);
+  const lng = Number.parseFloat(process.env.RESTAURANT_LNG);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
     return res.status(503).json({
       success: false,

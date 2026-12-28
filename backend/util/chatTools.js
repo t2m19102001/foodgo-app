@@ -4,7 +4,7 @@
 // gio tu args cua model) - model khong the "ao giac" userId/orderId cua
 // nguoi khac de doc duoc du lieu khong phai cua ho.
 import { mapFood } from "../db/mappers.js";
-import { searchFoods } from "../db/foodSearch.js";
+import { searchFoods, searchFoodsFromLlm } from "../db/foodSearch.js";
 import { listOrdersForUser, toOrder } from "../db/orders.js";
 
 export const chatToolDeclarations = [
@@ -13,14 +13,16 @@ export const chatToolDeclarations = [
     description:
       "Tim mon an trong thuc don THAT cua FoodGo theo tu khoa, danh muc, khoang gia hoac danh gia toi thieu. "
       + "Luon dung tool nay khi khach hoi ve mon an/gia/danh muc - KHONG tu doan ten mon, gia hoac danh muc.",
+    // Cho phep null: model hay dien null cho truong khong dung, schema chi nhan
+    // "number" thi Groq tra 400 va khach thay "tro ly dang ban"
     parameters: {
       type: "object",
       properties: {
-        keyword: { type: "string", description: "Tu khoa tim theo ten hoac mo ta mon, co the bo trong" },
-        categoryName: { type: "string", description: "Ten danh muc - phai la mot danh muc THAT dang co o FoodGo" },
-        minPrice: { type: "number", description: "Gia toi thieu (VND)" },
-        maxPrice: { type: "number", description: "Gia toi da (VND)" },
-        minRating: { type: "number", description: "Diem danh gia trung binh toi thieu, 1-5" },
+        keyword: { type: ["string", "null"], description: "Tu khoa tim theo ten hoac mo ta mon, co the bo trong" },
+        categoryName: { type: ["string", "null"], description: "Ten danh muc - phai la mot danh muc THAT dang co o FoodGo" },
+        minPrice: { type: ["number", "null"], description: "Gia toi thieu (VND)" },
+        maxPrice: { type: ["number", "null"], description: "Gia toi da (VND)" },
+        minRating: { type: ["number", "null"], description: "Diem danh gia trung binh toi thieu, 1-5" },
       },
     },
   },
@@ -42,10 +44,33 @@ export const chatToolDeclarations = [
   },
 ];
 
+// Ket qua tool duoc gui sang nha cung cap LLM ben ngoai, nen chi dua dung
+// nhung gi can de tra loi. toOrder() day du co ten, SDT, dia chi, toa do giao
+// hang - KHONG duoc gui di.
+const vnTime = (date) => (date ? new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
+}).format(new Date(date)) : null);
+
+const orderForLlm = (row) => {
+  const order = toOrder(row);
+  return {
+    // Ma rut gon dung nhu app hien thi "Don hang #xxxxxxxx"
+    code: String(order._id).slice(-8),
+    status: order.status,
+    amount: order.amount,
+    paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus,
+    // Gio Viet Nam dang chu: dua ISO/UTC thi model doc 04:14Z thanh "4:14 PM"
+    createdAt: vnTime(order.createdAt),
+    estimatedDeliveredAt: vnTime(order.eta?.estimatedDeliveredAt),
+    items: order.items.map(({ name, quantity, price }) => ({ name, quantity, price })),
+  };
+};
+
 export const executeChatTool = async (name, args, ctx) => {
   switch (name) {
     case "search_menu": {
-      const rows = await searchFoods({
+      const { rows, relaxed } = await searchFoodsFromLlm({
         keyword: args?.keyword,
         categoryName: args?.categoryName,
         minPrice: args?.minPrice,
@@ -53,7 +78,10 @@ export const executeChatTool = async (name, args, ctx) => {
         minRating: args?.minRating,
         limit: 10,
       });
-      return { foods: rows.map(mapFood) };
+      return {
+        foods: rows.map(mapFood),
+        ...(relaxed ? { note: "Khong co mon khop dung tu khoa; day la cac mon cung danh muc" } : {}),
+      };
     }
     case "get_food_detail": {
       if (!args?.foodName) return { food: null, message: "Thiếu tên món cần tra cứu" };
@@ -64,7 +92,7 @@ export const executeChatTool = async (name, args, ctx) => {
     }
     case "get_my_order_status": {
       const { rows } = await listOrdersForUser({ userId: ctx.userId, limit: 5, skip: 0 });
-      return { orders: rows.map(toOrder) };
+      return { orders: rows.map(orderForLlm) };
     }
     default:
       return { error: `Không có tool tên "${name}"` };

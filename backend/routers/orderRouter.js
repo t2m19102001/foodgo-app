@@ -2,6 +2,7 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import {
   placeOrder,
+  getPaymentMethods,
   getMyOrders,
   getOrderById,
   getOrderByRequestId,
@@ -30,6 +31,7 @@ const placeOrderLimiter = rateLimit({
 });
 
 orderRouter.post("/", placeOrderLimiter, authMiddleware, placeOrder);
+orderRouter.get("/payment-methods", getPaymentMethods);
 orderRouter.get("/my", authMiddleware, getMyOrders);
 orderRouter.get("/list", adminMiddleware, listAllOrders);
 orderRouter.get("/stats", adminMiddleware, getOrderStats);

@@ -18,6 +18,11 @@ export const calcPointsEarned = (finalAmount) =>
 export const calcPointsDiscount = (points, orderAmount) =>
   Math.max(0, Math.min(Number(points) * POINT_VALUE_VND, Number(orderAmount)));
 
+// So diem THUC SU can tru: khach doi du thi phan du o lai tai khoan. Lam tron
+// len de diem cuoi cung van dua duoc don ve 0d.
+export const capPointsToRedeem = (points, orderAmount) =>
+  Math.min(Number(points), Math.ceil(Number(orderAmount) / POINT_VALUE_VND));
+
 // Kiem dinh dang THUAN (khong can DB): so nguyen, khong am, khong qua lon.
 // Viec kiem co du so du trong tai khoan hay khong can doc DB nen nam o
 // orderController.placeOrder (sau khi lockOrCreateLoyaltyAccount).

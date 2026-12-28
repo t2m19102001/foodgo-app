@@ -213,3 +213,41 @@ test("voucherController.removeVoucher: khong xoa duoc ma da co nguoi dung (409),
   assert.equal(updateRes.statusCode, 200);
   assert.equal(updateRes.body.voucher.isActive, false);
 });
+
+test("huy don thi tra lai luot dung ma; ma da co lich su dung van khong xoa duoc (409)", { skip }, async () => {
+  const foodId = await makeFood(await makeCategory());
+  const voucherId = await makeVoucher({ code: "BACK1", usageLimit: 1, usageLimitPerUser: 1 });
+  const userId = await makeUser();
+  const usedCount = async () => {
+    const response = makeResponse();
+    await voucherController.getVoucherDetail({ params: { id: voucherId } }, response);
+    return response.body.voucher.usedCount;
+  };
+
+  const first = makeResponse();
+  await order.placeOrder(placeReq(userId, foodId, { voucherCode: "BACK1" }), first);
+  assert.equal(first.statusCode, 201);
+  assert.equal(await usedCount(), 1);
+
+  const cancelled = makeResponse();
+  await order.cancelOrder({ userId, params: { id: first.body.orderId }, body: {} }, cancelled);
+  assert.equal(cancelled.statusCode, 200);
+  assert.equal(await usedCount(), 0);
+
+  const removed = makeResponse();
+  await voucherController.removeVoucher({ params: { id: voucherId } }, removed);
+  assert.equal(removed.statusCode, 409);
+
+  const preview = makeResponse();
+  await voucherController.validateVoucher({ userId, body: { code: "BACK1", orderAmount: 65000 } }, preview);
+  assert.equal(preview.statusCode, 200, JSON.stringify(preview.body));
+
+  const second = makeResponse();
+  await order.placeOrder(placeReq(userId, foodId, { voucherCode: "BACK1" }), second);
+  assert.equal(second.statusCode, 201, JSON.stringify(second.body));
+
+  // Don thu hai con hieu luc: gioi han van phai chan
+  const third = makeResponse();
+  await order.placeOrder(placeReq(userId, foodId, { voucherCode: "BACK1" }), third);
+  assert.equal(third.statusCode, 400);
+});
