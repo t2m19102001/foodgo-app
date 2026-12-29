@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.foodgo_app.R;
 import com.foodgo_app.model.ChatMessage;
+import com.foodgo_app.util.ChatTextFormatter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -60,7 +61,9 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<ChatMessageAdapter.
         }
 
         void bind(ChatMessage message) {
-            content.setText(message.getContent());
+            // Chi tin cua AI moi co markdown; tin cua khach giu nguyen van
+            content.setText(message.isFromUser()
+                    ? message.getContent() : ChatTextFormatter.format(message.getContent()));
         }
     }
 }

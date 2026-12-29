@@ -160,3 +160,56 @@ test("getHistory tra dung thu tu thoi gian, rong khi chua chat lan nao", { skip 
     "Câu hỏi 1", "Trả lời 1", "Câu hỏi 2", "Trả lời 2",
   ]);
 });
+
+test("add_to_cart: tra dung mon that cho app them vao gio, khong goi LLM lan 2", { skip }, async () => {
+  const userId = await makeUser();
+  const categoryId = await makeCategory();
+  const foodId = await makeFood(categoryId, { name: "Bún bò Huế", price: 60000 });
+  await makeFood(categoryId, { name: "Bún bò Huế đặc biệt", price: 80000 });
+
+  let calls = 0;
+  global.fetch = async () => { calls += 1; return toolCallReply("add_to_cart", { foodName: "bún bò huế", quantity: 2 }); };
+  const response = makeResponse();
+  await chat.sendMessage({ userId, body: { message: "Có, 2 phần", canAddToCart: true } }, response);
+
+  assert.equal(calls, 1);
+  assert.deepEqual(response.body.cartItems.map((i) => [i.food._id, i.quantity]), [[foodId, 2]]);
+  assert.match(response.body.reply, /2 x \*\*Bún bò Huế\*\*/);
+  assert.equal((await rowsOf("chat_messages")).at(-1).content, response.body.reply);
+});
+
+test("add_to_cart: ten khong trung, het hang, so luong sai thi KHONG them", { skip }, async () => {
+  const userId = await makeUser();
+  const categoryId = await makeCategory();
+  await makeFood(categoryId, { name: "Phở bò" });
+  await makeFood(categoryId, { name: "Trà đào", trackStock: true, stock: 1 });
+
+  for (const [args, expected] of [
+    [{ foodName: "Phở" }, /Phở bò/],
+    [{ foodName: "Trà đào", quantity: 2 }, /chỉ còn 1/],
+    [{ foodName: "Phở bò", quantity: 0 }, /Số lượng món/],
+    [{}, /Thiếu tên món/],
+  ]) {
+    const bodies = [];
+    global.fetch = async (url, options) => {
+      bodies.push(JSON.parse(options.body));
+      return bodies.length === 1 ? toolCallReply("add_to_cart", args) : textReply("Bạn chọn lại giúp mình nhé.");
+    };
+    const response = makeResponse();
+    await chat.sendMessage({ userId, body: { message: "Thêm đi", canAddToCart: true } }, response);
+    assert.deepEqual(response.body.cartItems, []);
+    assert.match(bodies[1].messages.find((m) => m.role === "tool").content, expected);
+  }
+});
+
+test("app cu khong gui canAddToCart: model khong duoc dua tool add_to_cart", { skip }, async () => {
+  const userId = await makeUser();
+  const toolNames = [];
+  global.fetch = async (url, options) => {
+    toolNames.push(JSON.parse(options.body).tools.map((t) => t.function.name));
+    return textReply("ok");
+  };
+  await chat.sendMessage({ userId, body: { message: "Có" } }, makeResponse());
+  await chat.sendMessage({ userId, body: { message: "Có", canAddToCart: true } }, makeResponse());
+  assert.deepEqual(toolNames.map((names) => names.includes("add_to_cart")), [false, true]);
+});

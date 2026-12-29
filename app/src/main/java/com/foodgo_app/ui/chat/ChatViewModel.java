@@ -7,9 +7,11 @@ import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.foodgo_app.model.CartItem;
 import com.foodgo_app.model.ChatMessage;
 import com.foodgo_app.model.response.ChatHistoryResponse;
 import com.foodgo_app.model.response.ChatSendResponse;
+import com.foodgo_app.repository.CartRepository;
 import com.foodgo_app.repository.ChatRepository;
 import com.foodgo_app.util.ApiErrorUtils;
 
@@ -23,14 +25,20 @@ import retrofit2.Response;
 public class ChatViewModel extends AndroidViewModel {
 
     private final ChatRepository chatRepository;
+    private final CartRepository cartRepository;
 
     private final MutableLiveData<List<ChatMessage>> messages = new MutableLiveData<>(new ArrayList<>());
     private final MutableLiveData<Boolean> sending = new MutableLiveData<>(false);
     private final MutableLiveData<String> error = new MutableLiveData<>();
 
     public ChatViewModel(@NonNull Application application) {
+        this(application, new ChatRepository(application));
+    }
+
+    ChatViewModel(@NonNull Application application, ChatRepository chatRepository) {
         super(application);
-        chatRepository = new ChatRepository(application);
+        this.chatRepository = chatRepository;
+        cartRepository = new CartRepository(application);
         loadHistory();
     }
 
@@ -60,6 +68,17 @@ public class ChatViewModel extends AndroidViewModel {
         });
     }
 
+    private void addToCart(List<CartItem> items) {
+        if (items == null) {
+            return;
+        }
+        for (CartItem item : items) {
+            for (int i = 0; i < item.getQuantity(); i++) {
+                cartRepository.addToCart(item.getFood());
+            }
+        }
+    }
+
     public void sendMessage(String text) {
         List<ChatMessage> current = new ArrayList<>(
                 messages.getValue() != null ? messages.getValue() : new ArrayList<>());
@@ -74,6 +93,7 @@ public class ChatViewModel extends AndroidViewModel {
                 sending.setValue(false);
                 ChatSendResponse body = response.body();
                 if (response.isSuccessful() && body != null && body.isSuccess()) {
+                    addToCart(body.getCartItems());
                     List<ChatMessage> updated = new ArrayList<>(
                             messages.getValue() != null ? messages.getValue() : new ArrayList<>());
                     updated.add(new ChatMessage("assistant", body.getReply()));

@@ -6,6 +6,51 @@
 import { mapFood } from "../db/mappers.js";
 import { searchFoods, searchFoodsFromLlm } from "../db/foodSearch.js";
 import { listOrdersForUser, toOrder } from "../db/orders.js";
+import { invalidInt } from "./validate.js";
+
+// Gio hang nam tren may khach: tool nay chi chon mon THAT, chatController gui mon
+// ve cho app tu them. Khai bao rieng vi chi dua cho model khi app ho tro.
+export const addToCartDeclaration = {
+  name: "add_to_cart",
+  description:
+    "Them MOT mon vao gio hang cua khach. CHI goi khi khach vua dong y them mon hoac yeu cau them mon. "
+    + "Khach muon nhieu mon thi goi nhieu lan, moi mon mot lan.",
+  parameters: {
+    type: "object",
+    properties: {
+      foodName: { type: "string", description: "Ten day du cua mon, dung nhu trong thuc don" },
+      quantity: { type: ["integer", "null"], description: "So luong, mac dinh 1" },
+    },
+    required: ["foodName"],
+  },
+};
+
+const plainName = (value) => String(value).normalize("NFD").replace(/\p{M}/gu, "")
+  .replace(/đ/gi, "d").trim().toLowerCase();
+
+const pickCartItem = async (args) => {
+  const foodName = typeof args?.foodName === "string" ? args.foodName.trim() : "";
+  if (!foodName) return { message: "Thiếu tên món cần thêm" };
+  const quantity = args.quantity ?? 1;
+  const problem = invalidInt(quantity, { label: "Số lượng món", min: 1, max: 100 });
+  if (problem) return { message: problem };
+
+  // searchFoods khop ca mo ta va mot phan ten: phai trung ten moi them, khong thi
+  // khach dong y mon nay lai nhan mon khac
+  const rows = await searchFoods({ keyword: foodName, limit: 50 });
+  const matches = rows.filter((row) => plainName(row.name) === plainName(foodName));
+  if (matches.length !== 1) {
+    return {
+      message: `Không có món đang bán nào tên đúng là "${foodName}"`,
+      suggestions: rows.slice(0, 5).map((row) => row.name),
+    };
+  }
+  const [food] = matches;
+  if (food.track_stock && food.stock < quantity) {
+    return { message: food.stock > 0 ? `${food.name} chỉ còn ${food.stock} phần` : `${food.name} đã hết hàng` };
+  }
+  return { cartItem: { food: mapFood(food), quantity: Number(quantity) } };
+};
 
 export const chatToolDeclarations = [
   {
@@ -90,6 +135,8 @@ export const executeChatTool = async (name, args, ctx) => {
         ? { food: mapFood(rows[0]) }
         : { food: null, message: "Không tìm thấy món này trong thực đơn hiện tại" };
     }
+    case "add_to_cart":
+      return pickCartItem(args);
     case "get_my_order_status": {
       const { rows } = await listOrdersForUser({ userId: ctx.userId, limit: 5, skip: 0 });
       return { orders: rows.map(orderForLlm) };

@@ -41,7 +41,7 @@ export const searchFoods = async ({ keyword, categoryName, minPrice, maxPrice, m
   const limitIdx = params.length;
 
   const { rows } = await query(
-    `SELECT f.id, f.name, f.description, f.price, f.image, f.is_available, f.stock, f.prep_time_minutes,
+    `SELECT f.id, f.name, f.description, f.price, f.image, f.is_available, f.stock, f.track_stock, f.prep_time_minutes,
             c.name AS category_name, r.avg_rating, r.review_count
      FROM foods f
      JOIN categories c ON c.id = f.category_id
