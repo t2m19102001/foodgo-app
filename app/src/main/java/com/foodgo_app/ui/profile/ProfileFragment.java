@@ -20,6 +20,7 @@ import androidx.lifecycle.ViewModelProvider;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.request.target.CustomTarget;
 import com.bumptech.glide.request.transition.Transition;
+import com.foodgo_app.BuildConfig;
 import com.foodgo_app.R;
 import com.foodgo_app.ui.main.MainActivity;
 import com.foodgo_app.model.User;
@@ -67,6 +68,9 @@ public class ProfileFragment extends Fragment {
         textPhone = view.findViewById(R.id.text_phone);
         textAddress = view.findViewById(R.id.text_address);
         progressBar = view.findViewById(R.id.progress_bar);
+
+        TextView textAppVersion = view.findViewById(R.id.text_app_version);
+        textAppVersion.setText(getString(R.string.app_version_format, BuildConfig.VERSION_NAME));
 
         view.findViewById(R.id.btn_edit_profile).setOnClickListener(v ->
                 startActivity(new Intent(getActivity(), EditProfileActivity.class)));

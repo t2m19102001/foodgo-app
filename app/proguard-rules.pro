@@ -6,5 +6,6 @@
 # ApiService duoc Retrofit goi qua dynamic proxy, khong co call site tinh de R8 nhin thay
 -keep,allowobfuscation,allowshrinking interface com.foodgo_app.api.ApiService
 
-# Giu generic signature cho TypeToken (vi du ArrayList<CartItem> trong gio hang luu o SharedPreferences)
+# Giu generic signature cua field model cho Gson. KHONG du cho lop an danh new TypeToken<...>() {}:
+# dung TypeToken.getParameterized(...) (xem CartRepository)
 -keepattributes Signature, *Annotation*, EnclosingMethod, InnerClasses

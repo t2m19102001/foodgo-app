@@ -41,7 +41,8 @@ public class CartRepository {
         if (json == null) {
             return new ArrayList<>();
         }
-        Type type = new TypeToken<ArrayList<CartItem>>() {}.getType();
+        // Khong dung new TypeToken<...>() {}: R8 xoa generic signature cua lop an danh, ban release se crash
+        Type type = TypeToken.getParameterized(ArrayList.class, CartItem.class).getType();
         try {
             List<CartItem> items = gson.fromJson(json, type);
             return items != null ? items : new ArrayList<>();

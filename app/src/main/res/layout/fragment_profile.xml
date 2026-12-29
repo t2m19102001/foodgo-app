@@ -345,5 +345,13 @@
             android:text="@string/app_name"
             android:textColor="@color/text_hint" />
 
+        <TextView
+            android:id="@+id/text_app_version"
+            style="@style/Text.App.Caption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textColor="@color/text_hint" />
+
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>
