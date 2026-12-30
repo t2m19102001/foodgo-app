@@ -180,8 +180,7 @@ public class MainActivity extends AppCompatActivity {
         badge.setVisible(true);
     }
 
-    // Cho phep keo FAB chat doc theo canh trai/phai man hinh, vi vi tri mac dinh
-    // (bottom|end) hay de len icon "Thong bao" tren bottom nav o man hinh nho.
+    // Cho phep keo FAB chat doc theo canh trai/phai man hinh khi no che noi dung.
     // X luon duoc khoa vao canh gan nhat (trai hoac phai), chi Y duoc keo tu do.
     // Tap binh thuong (khong keo) van mo chat.
     private void setupDraggableFab(@NonNull View fab) {

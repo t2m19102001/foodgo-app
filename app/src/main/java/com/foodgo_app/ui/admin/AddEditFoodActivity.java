@@ -155,7 +155,6 @@ public class AddEditFoodActivity extends AppCompatActivity {
         }
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, R.layout.item_dropdown_category, names);
         editCategory.setAdapter(adapter);
-        editCategory.setOnClickListener(v -> editCategory.showDropDown());
     }
 
     private void observeViewModel() {
